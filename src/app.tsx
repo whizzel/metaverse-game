@@ -1,6 +1,7 @@
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { LOOKS, NAME_MAX, SHIRTS, TEXT_MAX } from "../shared/protocol.ts";
-import { changed, enter, game, guests, outfit, room, say, stand, useGame, wave } from "./game.ts";
+import { changed, enter, game, goTo, guests, outfit, room, say, stand, useGame, wave } from "./game.ts";
+import { CampusMap } from "./map.tsx";
 import { Scene } from "./scene.tsx";
 
 export function App() {
@@ -14,7 +15,7 @@ export function App() {
   return (
     <>
       <div className="stage">{ready && <Scene />}</div>
-      {inside ? <Inside /> : <Door />}
+      {inside ? <Inside key={game.place} /> : <Door />}
     </>
   );
 }
@@ -42,8 +43,8 @@ function Door() {
   return (
     <main className="door">
       <form className="board" onSubmit={go}>
-        <h1>Corner Table</h1>
-        <p>A café you can walk around in. Pull up a chair next to someone and talk. Only people close by can hear you.</p>
+        <h1>Campus Walk</h1>
+        <p>Sinhgad College of Engineering, Vadgaon, as a place you can walk around in together. Go up to someone and talk: only people close by can hear you.</p>
 
         <label htmlFor="name">Your name</label>
         <input id="name" value={name} onChange={(e) => setName(e.target.value)} maxLength={NAME_MAX} autoComplete="given-name" autoFocus={matchMedia("(pointer: fine)").matches} required />
@@ -63,20 +64,28 @@ function Door() {
           </div>
         </div>
 
-        <button className="go" disabled={game.status === "entering"}>{game.status === "entering" ? "Opening the door…" : "Walk in"}</button>
+        <button className="go" disabled={game.status === "entering"}>{game.status === "entering" ? "On the way…" : "Walk in"}</button>
         <p className="count" role="status">
-          {game.status === "full" ? "Every chair is taken. Try again in a bit." : count === null ? "\u00a0" : count === 0 ? "Nobody inside yet. You get to pick the best table." : count === 1 ? "One person is inside." : `${count} people are inside.`}
+          {game.status === "full" ? "It is full right now. Try again in a bit." : count === null ? "\u00a0" : count === 0 ? "Nobody here yet. You are the first." : count === 1 ? "One person is here." : `${count} people are here.`}
         </p>
-        {room === "cafe" && <p className="count"><a href={privateRoom}>Get a private table</a> to share with friends.</p>}
+        {room === "main" && <p className="count"><a href={privateRoom}>Get a private campus</a> just for your friends.</p>}
+        <p className="small">Made by a student. Not an official site of the college.</p>
       </form>
     </main>
   );
 }
 
+const HELP = {
+  campus: ["Walk with WASD or the arrow keys, hold Shift to run, or click where you want to go. Press M for the map. Drag to look around.", "Tap where you want to go. Open the map to jump further. Drag to look around, pinch to zoom."],
+  cafe: ["Walk with WASD or the arrow keys, or click where you want to go. Click a chair to sit.", "Tap the floor to walk, tap a chair to sit."],
+};
+
 function Inside() {
   const [text, setText] = useState("");
   const [copied, setCopied] = useState(false);
   const [help, setHelp] = useState(true);
+  const [map, setMap] = useState(false);
+  const outside = game.place === "campus";
   const input = useRef<HTMLInputElement>(null);
   const log = useRef<HTMLOListElement>(null);
   const lines = game.lines;
@@ -88,11 +97,12 @@ function Inside() {
         e.preventDefault();
         input.current?.focus();
       }
+      if (e.code === "KeyM" && !(e.target instanceof HTMLInputElement) && outside) setMap((m) => !m);
     };
     const t = setTimeout(() => setHelp(false), 14_000);
     addEventListener("keydown", onKey);
     return () => { removeEventListener("keydown", onKey); clearTimeout(t); };
-  }, []);
+  }, [outside]);
   useEffect(() => { log.current?.scrollTo({ top: 1e6 }); }, [lines]);
 
   const send = (e: FormEvent) => {
@@ -115,15 +125,19 @@ function Inside() {
   return (
     <>
       <header className="top">
-        <strong>Corner Table</strong>
+        <strong>{outside ? "Campus Walk" : "Canteen"}</strong>
         <span>{guests.size === 1 ? "Just you so far" : `${guests.size} people here`}</span>
-        <button type="button" onClick={copy}>{copied ? "Link copied" : "Copy invite link"}</button>
+        {outside ? <button type="button" onClick={() => setMap(true)}>Map</button> : <button type="button" onClick={() => goTo("campus")}>Go outside</button>}
+        <button type="button" onClick={copy}>{copied ? "Copied" : "Invite"}</button>
       </header>
       {game.status === "lost" && <p className="lost" role="alert">Connection lost. Getting you back to your spot…</p>}
       {help && game.status === "inside" && (
-        <p className="help">{touch ? "Tap the floor to walk, tap a chair to sit. Drag to look around." : "Walk with WASD or the arrow keys, or click where you want to go. Click a chair to sit. Drag to look around."}</p>
+        <p className="help">{HELP[game.place][touch ? 1 : 0]}</p>
       )}
+      {map && <CampusMap onClose={() => setMap(false)} />}
+      {game.here && !help && <p className="here">{game.here.name}</p>}
       <div className="talk">
+        {game.here?.door && <button type="button" className="go enter" onClick={() => goTo(game.here!.door!)}>Go into the {game.here.name.toLowerCase()}</button>}
         <ol className="log" ref={log} aria-live="polite" tabIndex={lines.length > 3 ? 0 : -1} aria-label="What you heard">
           {lines.map((l) => <li key={l.n}><i style={{ background: SHIRTS[l.shirt] }} /><b>{l.mine ? "You" : l.name}</b> {l.text}</li>)}
         </ol>
