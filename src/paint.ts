@@ -451,10 +451,10 @@ export const plate = (w: number, h: number, back: string, ink: string, lines: [t
     }
   });
 /** Red and white stripes of an awning. */
-export const stripes = () =>
+export const stripes = (color = "#c0322b") =>
   sheet(256, 32, (c) => {
     for (let i = 0; i < 16; i++) {
-      c.fillStyle = i % 2 ? "#efe9de" : "#c0322b";
+      c.fillStyle = i % 2 ? "#efe9de" : color;
       c.fillRect(i * 16, 0, 16, 32);
     }
   });
@@ -470,6 +470,40 @@ export const pierced = () => {
       c.fillRect(x, y, 2, 32);
       c.fillStyle = "#1f2224";
       c.fillRect(x + 9, y + 9, 15, 15);
+    }
+  });
+  t.wrapS = t.wrapT = RepeatWrapping;
+  return t;
+};
+/** Big letters on a roof, with nothing between them. */
+export const letters = () => {
+  const el = document.createElement("canvas");
+  [el.width, el.height] = [1024, 640];
+  const c = el.getContext("2d")!;
+  c.textAlign = "center";
+  c.textBaseline = "middle";
+  c.fillStyle = "#e4572b";
+  c.font = `900 250px ${TEXT}`;
+  c.fillText("SINHGAD", 512, 190, 1000);
+  c.font = `900 170px ${TEXT}`;
+  c.fillText("INSTITUTES", 512, 470, 900);
+  const t = new CanvasTexture(el);
+  t.colorSpace = SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
+};
+/** A wall of rough black stones with pale joints. */
+export const masonry = () => {
+  const roll = dice(131);
+  const t = sheet(512, 256, (c) => {
+    c.fillStyle = "#b5ab9b";
+    c.fillRect(0, 0, 512, 256);
+    for (let y = 0; y < 8; y++) for (let x = -1; x < 13; x++) {
+      const [px, py] = [x * 42 + (y % 2) * 20 + roll() * 6, y * 32 + 2];
+      c.fillStyle = `hsl(28 ${6 + roll() * 9}% ${27 + roll() * 20}%)`;
+      c.beginPath();
+      c.roundRect(px, py, 34 + roll() * 6, 26 + roll() * 3, 8);
+      c.fill();
     }
   });
   t.wrapS = t.wrapT = RepeatWrapping;

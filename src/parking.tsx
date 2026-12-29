@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { BoxGeometry, type CanvasTexture, Color, CylinderGeometry, CircleGeometry, ShapeUtils, SphereGeometry, TorusGeometry, Vector2 } from "three";
-import { BIKES, CURB, height, HUT, LEDGE, PARAPET, PARKING } from "../shared/campus.ts";
+import { BIKES, CURB, height, land, HUT, LEDGE, PARAPET, PARKING } from "../shared/campus.ts";
 import { dice } from "../shared/plan.ts";
 import { Pile, world } from "./campus.tsx";
 import { join, Many, type Part, type Place } from "./furniture.tsx";
@@ -10,7 +10,7 @@ import { join, Many, type Part, type Place } from "./furniture.tsx";
 export function gravel(outline: number[][], color: string, lift: number, fine: number) {
   const pile = new Pile();
   const tint = new Color(color);
-  const on = (v: Vector2) => [v.x, height(v.x, v.y) + lift, v.y];
+  const on = (v: Vector2) => [v.x, land(v.x, v.y) + lift, v.y];
   // cut into small pieces, so it follows the ground
   const cut = (a: Vector2, b: Vector2, c: Vector2, left: number) => {
     if (!left) return pile.tri(on(c), on(b), on(a), tint);

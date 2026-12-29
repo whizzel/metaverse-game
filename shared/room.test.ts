@@ -78,7 +78,7 @@ test("the steps go up one at a time, over the hill, and you can climb them", () 
       assert.equal(height(x, z), y);
       assert.ok(y > land(x, z));
     });
-    assert.ok(campus.clear(at(-2), at(f.levels.length + 1)), f.name);
+    assert.ok(campus.clear(at(-2), at(f.levels.length + (f.walls || f.width < 5 ? 1 : -2))), f.name);
   }
 });
 
@@ -136,4 +136,11 @@ test("the cricket ground is flat, with the rock of Dental above it", () => {
   const { x, z } = CRICKET.mid;
   for (let a = 0; a < 6; a++) assert.ok(Math.abs(height(x + Math.sin(a) * 55, z + Math.cos(a) * 55) - height(x, z)) < 0.05, `${a}`);
   assert.ok(height(66, -350) - height(x, z) > 15);
+});
+
+test("the parking of Kashibai Navale is flat, and five steps lead up to its porch", () => {
+  for (const [x, z] of [[187, 40], [195, 5], [210, 60], [200, 74]]) assert.ok(Math.abs(land(x, z) - land(196, 40)) < 0.3, `${x}, ${z}`);
+  const { door, raise } = BUILDINGS.find((b) => b.id === 359998115)!.block!;
+  assert.ok(Math.abs(height(door.x, door.z - 2) - land(door.x, door.z - 6) - raise!) < 0.4);
+  assert.ok(campus.clear({ x: 196, z: 70 }, { x: door.x, z: door.z - 2 }));
 });

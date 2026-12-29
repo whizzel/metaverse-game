@@ -173,3 +173,9 @@ export function Plants() {
     </>
   );
 }
+
+/** A row of clipped hedge anywhere. */
+export function Hedge({ at: rows }: { at: Place[] }) {
+  const leaf = useMemo(leafage, []);
+  return <Many geometry={clipped} at={rows}><meshStandardMaterial ref={leafy} map={leaf.color} alphaMap={leaf.shape} alphaTest={0.42} vertexColors side={DoubleSide} roughness={0.75} /></Many>;
+}
