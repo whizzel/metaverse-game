@@ -29,7 +29,7 @@ For the real thing: `npm run build`, then `npm start`. One Node process serves t
 
 ## What is real and what is not
 
-Roads, building outlines, the cricket ground and the hills are real, from OpenStreetMap and satellite height data. Ten buildings are modelled after photos: C1, C2, C3, D1 and D2 of the engineering college, the Cultural Center, Pharmacy, Dental, the Institute of Management and Kashibai Navale. Which side the Kashibai Navale porch is on is a guess.
+Roads, building outlines, the cricket ground and the hills are real, from OpenStreetMap and satellite height data. Ten buildings are modelled after photos: C1, C2, C3, D1 and D2 of the engineering college, the Cultural Center, Pharmacy, Dental, the Institute of Management and Kashibai Navale. Which side the Kashibai Navale porch is on is a guess. The coloured steps between C1 and C2 and the stone steps in front of the Cultural Center are also from photos, but where they stand is worked out from the slope and the buildings around them.
 
 Everything else about how things look is made up: other buildings, most floor counts and every tree. The main gate stands where the map has a public gate on Sinhgad Institute Road, but its design is made up too.
 
