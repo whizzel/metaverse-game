@@ -4,7 +4,9 @@ import { BODY, dice, type Landmark, type Plan, type Pose, type Spot } from "./pl
 /** The campus: buildings, roads and hills from OpenStreetMap and height data (see scripts/build-campus.mjs). x is east, z is south. */
 
 type P = [number, number];
-export type Building = { id: number; p: P[]; area: number; floors: number; college: boolean; mid: Spot };
+/** A block of Sinhgad College of Engineering, with the boards it really has and where its door is. `out` is how far the slab over the door sticks out. */
+export type Block = { code: string; dept: string; door: Spot; out: number };
+export type Building = { id: number; p: P[]; area: number; floors: number; college: boolean; mid: Spot; block?: Block };
 export const CREDIT = data.credit;
 export const ROADS = data.roads as { w: number; p: P[]; path?: number }[];
 export const FIELDS = data.fields as { id: number; p: P[] }[];
@@ -14,17 +16,17 @@ export const FLOOR_H = 3.3;
 const EDGE = 30; // the mapped boundary is rough, so you can go this far past it
 
 // Names as people say them. OpenStreetMap has most of these with typos.
-const NAMES: [id: number, name: string][] = [
-  [360291921, "SCOE Main Building"],
-  [360291919, "SCOE C2"],
-  [360291915, "Electronics & Telecom"],
-  [360303602, "Mechanical"],
-  [360303604, "Civil"],
+const NAMES: [id: number, name: string, block?: Block][] = [
+  [360291915, "C1 Electronics & Telecom", { code: "C-1", dept: "Electronics & Telecommunication", door: { x: 166.4, z: -275 }, out: 2.4 }],
+  [360291919, "C2 Engineering Sciences", { code: "C-2", dept: "Engineering Sciences", door: { x: 168.8, z: -212 }, out: 2.4 }],
+  [360291923, "C3 Computer & IT", { code: "C-3", dept: "Computer Engineering & IT", door: { x: 149.4, z: -135 }, out: 2.4 }],
+  [360303604, "D1 Civil & Biotech", { code: "D-1", dept: "Civil Engineering", door: { x: 205.45, z: -285 }, out: 3.1 }],
+  [360303602, "D2 Mechanical", { code: "D-2", dept: "Mechanical Engineering", door: { x: 215.45, z: -216.7 }, out: 4.9 }],
   [360291726, "Dental College"],
   [359998115, "Kashibai Navale College of Engineering"],
 ];
-// ponytail: the map only has a "Sinhgad Canteen Road", so the canteen is my guess at a building on it.
-const CANTEEN = [-205, 178];
+// Read off a satellite map, so it can be a building off.
+const FOOD = [31, 84];
 
 const middle = (p: P[]): Spot => ({ x: p.reduce((s, q) => s + q[0], 0) / p.length, z: p.reduce((s, q) => s + q[1], 0) / p.length });
 
@@ -56,9 +58,11 @@ export const inBounds = (x: number, z: number) => inside(BORDER, x, z) || neares
 
 export const BUILDINGS: Building[] = data.buildings.map((b) => {
   const p = b.p as P[];
-  const college = NAMES.some(([id]) => id === b.id);
+  const known = NAMES.find(([id]) => id === b.id);
+  const college = !!known;
+  const block = known?.[2];
   // Only a few buildings have their floors on the map. The rest is a guess from the size.
-  return { id: b.id, p, area: b.area, college, mid: middle(p), floors: b.floors ?? (college ? 5 : b.area > 700 ? 4 : b.area > 220 ? 3 : 1 + (b.id % 3)) };
+  return { id: b.id, p, area: b.area, college, block, mid: middle(p), floors: block ? 4 : b.floors ?? (college ? 5 : b.area > 700 ? 4 : b.area > 220 ? 3 : 1 + (b.id % 3)) };
 });
 
 /* ---------- hills ---------- */
@@ -88,7 +92,28 @@ for (const b of BUILDINGS) {
   const [xs, zs] = [b.p.map((q) => q[0]), b.p.map((q) => q[1])];
   for (let x = Math.min(...xs) - CELL; x < Math.max(...xs) + CELL * 2; x += CELL) for (let z = Math.min(...zs) - CELL; z < Math.max(...zs) + CELL * 2; z += CELL) cell(key(x, z)).b.push(b);
 }
+/** The main gate, across Sinhgad Institute Road. `r` looks into the campus. */
+export const GATE = { x: 211, z: 287, r: Math.atan2(3, -18) };
+/** Its solid parts: middle and size, measured from the gate. x is to the left as you walk in, z is further in. */
+export const GATE_PARTS = {
+  pillars: [[4.6, 0, 1.2, 1.2], [-4.6, 0, 1.2, 1.2]],
+  leaves: [[4.1, 2.6, 0.12, 3.8], [-4.1, 2.6, 0.12, 3.8]],
+  walls: [[7.7, 0, 5, 0.35]],
+  cabin: [[-7, 0.6, 2.6, 2.6]],
+};
+const [gs, gc] = [Math.sin(GATE.r), Math.cos(GATE.r)];
+for (const [x, z, w, d] of Object.values(GATE_PARTS).flat()) {
+  const p = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]): P => {
+    const [lx, lz] = [x + (i * w) / 2, z + (j * d) / 2];
+    return [GATE.x + lx * gc + lz * gs, GATE.z - lx * gs + lz * gc];
+  });
+  const mid = middle(p);
+  const b: Building = { id: 0, p, area: 0, floors: 1, college: false, mid };
+  for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) cell(key(mid.x + i * CELL, mid.z + j * CELL)).b.push(b);
+}
 const around = (x: number, z: number) => grid.get(key(x, z));
+/** A building at this spot, or a wall within `gap`. */
+export const wallNear = (x: number, z: number, gap: number) => around(x, z)?.b.find((b) => inside(b.p, x, z) || nearest(b.p, x, z).d < gap);
 export const buildingAt = (x: number, z: number) => around(x, z)?.b.find((b) => inside(b.p, x, z));
 
 const TRUNK = 0.28;
@@ -100,6 +125,8 @@ export const TREES: (Spot & { s: number; kind: number })[] = (() => {
     if (!inBounds(x, z) || FIELDS.some((f) => inside(f.p, x, z) || nearest(f.p, x, z).d < 6)) return;
     if (around(x, z)?.b.some((b) => inside(b.p, x, z) || nearest(b.p, x, z).d < 3.4)) return;
     if (ROADS.some((r) => nearest(r.p, x, z, false).d < r.w / 2 + 1.6)) return;
+    // keep the doors and the gate in sight
+    if (Math.hypot(GATE.x - x, GATE.z - z) < 15 || NAMES.some(([, , b]) => b && Math.hypot(b.door.x - x, b.door.z - z) < (b.code[0] === "D" ? 25 : 17))) return;
     if (out.some((t) => Math.hypot(t.x - x, t.z - z) < gap)) return;
     out.push({ x, z, s: 0.8 + roll() * 0.6, kind: Math.floor(roll() * 3) });
   };
@@ -250,14 +277,39 @@ function front(target: Spot): Pose {
   }
   return { x: near.x, z: near.z, r: best.r };
 }
+/** Stand on the road a little to the side of a door, so you see it and the wall it is in. */
+function facing(door: Spot): Pose {
+  let best = { x: 0, z: 0, off: Infinity };
+  for (const { p, path } of ROADS)
+    for (let i = 1; i < p.length && !path; i++) {
+      const [[ax, az], [bx, bz]] = [p[i - 1], p[i]];
+      const len = Math.hypot(bx - ax, bz - az);
+      for (let d = 0; d < len; d++) {
+        const [x, z] = [ax + ((bx - ax) * d) / len, az + ((bz - az) * d) / len];
+        const [dx, dz] = [door.x - x, door.z - z];
+        const far = Math.hypot(dx, dz);
+        const off = Math.abs(far - 17);
+        if (off > 6 || off >= best.off || !free(x, z, 1)) continue;
+        // nothing between you and the door, and room behind you for the camera
+        let seen = true;
+        for (let k = -8; k < far - 0.6 && seen; k += 0.5) seen = !buildingAt(x + (dx / far) * k, z + (dz / far) * k);
+        if (seen) best = { x, z, off };
+      }
+    }
+  return best.off < Infinity ? { x: best.x, z: best.z, r: Math.atan2(door.x - best.x, door.z - best.z) } : front(door);
+}
 const landmark = (name: string, mid: Spot, door?: "cafe"): Landmark => ({ ...front(mid), name, at: mid, ...(door && { door }) });
-const canteen = BUILDINGS.map((b) => ({ b, d: Math.hypot(b.mid.x - CANTEEN[0], b.mid.z - CANTEEN[1]) })).sort((a, b) => a.d - b.d)[0].b;
+const food = BUILDINGS.map((b) => ({ b, d: Math.hypot(b.mid.x - FOOD[0], b.mid.z - FOOD[1]) })).sort((a, b) => a.d - b.d)[0].b;
 export const CRICKET = FIELDS.map((f) => ({ ...f, mid: middle(f.p) })).find((f) => f.id === 218834889)!;
 
 const LANDMARKS: Landmark[] = [
-  ...NAMES.map(([id, name]) => landmark(name, BUILDINGS.find((b) => b.id === id)!.mid)),
+  ...NAMES.map(([id, name, block]) => {
+    const { mid } = BUILDINGS.find((b) => b.id === id)!;
+    return block ? { ...facing(block.door), name, at: mid } : landmark(name, mid);
+  }),
   { ...landmark("Cricket Ground", CRICKET.mid), x: CRICKET.mid.x, z: CRICKET.mid.z + 16, r: Math.PI },
-  landmark("Canteen", canteen.mid, "cafe"),
+  landmark("Polyhub Foodcourt", food.mid, "cafe"),
+  { name: "Main Gate", at: GATE, x: GATE.x - gs * 11, z: GATE.z - gc * 11, r: GATE.r },
 ];
 
 export const campus: Plan = { start: LANDMARKS[0], seats: [], landmarks: LANDMARKS, room: 150, walk: 3.6, run: 8, sight: 90, height, free, clear, step, route };

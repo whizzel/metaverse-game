@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { BUILDINGS, buildingAt, campus, TREES } from "./campus.ts";
+import { BUILDINGS, buildingAt, campus, GATE, TREES } from "./campus.ts";
 import { cafe, clear, DOOR, free, route, SEATS, step } from "./room.ts";
 
 const SPEED = cafe.walk;
@@ -49,4 +49,12 @@ test("a route is quick to find, also the long way across", () => {
   const end = campus.route(a, b).at(-1)!;
   assert.ok(Math.hypot(end.x - b.x, end.z - b.z) < 1);
   assert.ok(performance.now() - t < 1500);
+});
+
+test("the main gate lets you through the middle and nowhere else", () => {
+  const gate = campus.landmarks.find((l) => l.name === "Main Gate")!;
+  const at = (side: number, on: number) => ({ x: GATE.x + Math.cos(GATE.r) * side + Math.sin(GATE.r) * on, z: GATE.z - Math.sin(GATE.r) * side + Math.cos(GATE.r) * on });
+  assert.ok(campus.clear(gate, at(0, 12)));
+  for (const side of [4.6, -4.6, 7.7, -7]) assert.ok(!campus.free(at(side, 0).x, at(side, 0).z), `solid at ${side}`);
+  assert.ok(campus.route(gate, campus.landmarks[0]).length > 3, "a way from the gate to C1");
 });
