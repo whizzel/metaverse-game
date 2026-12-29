@@ -1,10 +1,11 @@
 import { useMemo } from "react";
 import { BoxGeometry, type CanvasTexture, Color, ConeGeometry, CylinderGeometry, DoubleSide, PlaneGeometry, SphereGeometry } from "three";
-import { baseOf, BLOCK_H, BUILDINGS, COURTS, CRICKET, doorway, FORECOURT, height, POOL, RING, roofOf, SHED, SUNSET, TEMPLE, TEMPLE_PARTS } from "../shared/campus.ts";
+import { baseOf, BLOCK_H, BUILDINGS, COURTS, CRICKET, doorway, FORECOURT, height, POOL, POOL_WALL, RING, roofOf, SHED, SPRINGDALE_WALL, SUNSET, TEMPLE, TEMPLE_PARTS } from "../shared/campus.ts";
 import { Pile } from "./campus.tsx";
 import { join, Many, type Part, type Place } from "./furniture.tsx";
 import { pierced, plate } from "./paint.ts";
 import { gravel, wall } from "./parking.tsx";
+import { Hedge } from "./plants.tsx";
 
 /** Everything around Dental: its front, the temple, the sunset point, the grounds, the courts, the pool and the pink building. */
 
@@ -146,8 +147,14 @@ function Pool() {
   const y = height(POOL.x, POOL.z);
   const water = (c: string) => <meshStandardMaterial color={c} roughness={0.06} metalness={0.1} />;
   const { round } = POOL;
+  const hedge = useMemo(() => [
+    ...Array.from({ length: 11 }, (_, i) => ({ x: 204.7, z: -348 + i * 1.15 })),
+    ...Array.from({ length: 10 }, (_, i) => ({ x: 204.7, z: -366.5 + i * 1.15 })),
+  ].map((p, i): Place => ({ ...p, y: height(p.x, p.z) - 0.05, r: i * 1.7, s: [0.85, 1.35 + (i % 2) * 0.25, 0.95], color: ["#4d7236", "#5c803f", "#456831"][i % 3] })), []);
+  const parking = useMemo(() => gravel([[232.5, -358], [241.5, -358], [241.5, -335], [232.5, -335]], "#7a7671", 0.06, 2), []);
   return (
     <>
+      <mesh geometry={parking} receiveShadow><meshStandardMaterial vertexColors roughness={0.96} polygonOffset polygonOffsetUnits={-5} /></mesh>
       <group position={[POOL.x, y, POOL.z]}>
         <Box at={[0, 0.06, 0]} size={[POOL.w + 5, 0.16, POOL.d + 3]} color="#cfc3ad" />
         <Box at={[0, 0.12, 0]} size={[POOL.w + 0.8, 0.2, POOL.d + 0.8]} color="#e9e6dd" />
@@ -158,6 +165,75 @@ function Pool() {
       <group position={[round.x, height(round.x, round.z), round.z]}>
         <mesh position-y={0.1} receiveShadow castShadow><cylinderGeometry args={[round.r + 0.5, round.r + 0.5, 0.24, 40]} /><meshStandardMaterial color="#e9e6dd" roughness={0.8} /></mesh>
         <mesh position-y={0.23} rotation-x={-Math.PI / 2}><circleGeometry args={[round.r, 40]} />{water("#4d9d8d")}</mesh>
+      </group>
+      {/* courtyard walls separating the pool from the road and school */}
+      {POOL_WALL.map(([x, z, w, d], i) => (
+        <group key={i} position={[x, height(x, z), z]}>
+          <Box at={[0, 0.55, 0]} size={[w, 2.2, d]} color="#dfd9cd" />
+          <Box at={[0, 1.7, 0]} size={[w + 0.1, 0.1, d + 0.1]} color="#8e8a82" />
+        </group>
+      ))}
+      <Hedge at={hedge} />
+    </>
+  );
+}
+
+const goal = join([
+  [-3.6, 1.2, 0], [3.6, 1.2, 0],
+].map(([x, y, z]): Part => [new CylinderGeometry(0.06, 0.06, 2.4, 8), x, y, z]).concat([
+  [new CylinderGeometry(0.06, 0.06, 7.3, 8), 0, 2.4, 0, 0, 0, Math.PI / 2],
+]));
+/** SpringDale football ground goals + east planter kerb, Manju corner sign, School rooftop core & board, North Block ridge & solar panels. */
+function NorthCluster() {
+  const { schoolBoard, manjuBoard, yard } = useMemo(() => ({
+    schoolBoard: plate(1280, 192, "#20427c", "#fff", [["SINHGAD SPRING DALE PUBLIC SCHOOL", 62, 100]]),
+    manjuBoard: plate(512, 160, "#1f4278", "#fff", [["MANJU", 92, 84]]),
+    yard: gravel([[257, -379], [287, -379], [287, -350], [257, -350]], "#6f8847", 0.06, 2),
+  }), []);
+  const school = BUILDINGS.find((b) => b.id === 360291913)!;
+  const north = BUILDINGS.find((b) => b.id === 360291879)!;
+  const manju = BUILDINGS.find((b) => b.id === 365522069)!;
+  const gardenHedge = useMemo(() => Array.from({ length: 14 }, (_, i): Place => {
+    const x = 197.6;
+    const z = -414 + i * 3.2;
+    return { x: x - 1.3, z, y: height(x - 1.3, z) - 0.05, r: i * 1.3, s: [1.0, 0.75 + (i % 3) * 0.2, 1.0], color: ["#6f8a42", "#889e46", "#5f7a38"][i % 3] };
+  }), []);
+  return (
+    <>
+      {/* two football goalposts on SpringDale football ground */}
+      <Many geometry={goal} at={[-424, -353].map((z) => ({ x: 150, z, y: height(150, z) }))}><meshStandardMaterial color="#f1efe9" roughness={0.4} /></Many>
+      {/* east-side kerb/planter strip between the football ground and the pool road */}
+      {SPRINGDALE_WALL.map(([x, z, w, d], i) => (
+        <group key={i} position={[x, height(x, z), z]}>
+          <Box at={[0, 0.1, 0]} size={[w, 1.3, d]} color="#a9a49b" />
+        </group>
+      ))}
+      <Hedge at={gardenHedge} />
+      {/* Manju corner sign and south shopfront openings on 365522069 */}
+      <group position={[208.0, baseOf(manju), -320.1]}>
+        <mesh position={[-0.08, 2.35, -2.2]} rotation-y={-Math.PI / 2}><planeGeometry args={[3.4, 0.9]} /><meshStandardMaterial map={manjuBoard} roughness={0.65} /></mesh>
+        <mesh position={[4.2, 2.35, -0.02]}><planeGeometry args={[3.4, 0.9]} /><meshStandardMaterial map={manjuBoard} roughness={0.65} /></mesh>
+        {[4, 9.5, 15, 20.5].map((dx) => <mesh key={dx} position={[dx, 1.2, 0.06 - dx * 0.046]}><planeGeometry args={[2.8, 2.2]} /><meshStandardMaterial color="#2a2420" roughness={0.95} /></mesh>)}
+      </group>
+      {/* Sinhgad Spring Dale Public School board + rooftop stair core */}
+      <group position={[school.mid.x, roofOf(school), school.mid.z]} rotation-y={0.07}>
+        <Box at={[0.5, 1.3, -4]} size={[7.4, 2.6, 5.2]} color="#cbc5b8" />
+        <Box at={[0.5, 2.7, -4]} size={[7.8, 0.22, 5.6]} color="#8f897e" />
+      </group>
+      <mesh position={[211.3, baseOf(school) + 7.2, -395]} rotation-y={-Math.PI / 2 + 0.07}><planeGeometry args={[12.5, 1.85]} /><meshStandardMaterial map={schoolBoard} roughness={0.65} /></mesh>
+      {/* Inner lawn courtyard between the school wings and North Block */}
+      <mesh geometry={yard} receiveShadow><meshStandardMaterial vertexColors roughness={1} polygonOffset polygonOffsetUnits={-5} /></mesh>
+      {/* Sinhgad College North Block central roof spine & solar panel arrays */}
+      <group position={[north.mid.x, roofOf(north), north.mid.z]} rotation-y={-0.318}>
+        <Box at={[0, 1.15, 0]} size={[4.6, 2.3, 56]} color="#aba499" />
+        <mesh position={[-1.4, 2.65, 0]} rotation-z={0.35} castShadow><boxGeometry args={[3.2, 0.14, 56]} /><meshStandardMaterial color="#75706a" roughness={0.8} /></mesh>
+        <mesh position={[1.4, 2.65, 0]} rotation-z={-0.35} castShadow><boxGeometry args={[3.2, 0.14, 56]} /><meshStandardMaterial color="#75706a" roughness={0.8} /></mesh>
+        {Array.from({ length: 10 }, (_, i) => -22 + i * 4.8).map((z) => (
+          <mesh key={z} position={[-6.8, 0.55, z]} rotation-x={0.25} castShadow>
+            <boxGeometry args={[4.4, 0.08, 2.6]} />
+            <meshStandardMaterial color="#253650" roughness={0.22} metalness={0.55} />
+          </mesh>
+        ))}
       </group>
     </>
   );
@@ -209,6 +285,7 @@ export function North({ stones }: { stones: CanvasTexture }) {
       <Railing />
       {COURTS.map((c, k) => <Court key={c.x} {...c} k={k} />)}
       <Pool />
+      <NorthCluster />
       <Pink />
       <mesh geometry={ring} castShadow receiveShadow><meshStandardMaterial vertexColors roughness={0.95} side={DoubleSide} /></mesh>
       <Many geometry={pole} at={poles}><meshStandardMaterial color="#a9adae" roughness={0.5} metalness={0.4} /></Many>

@@ -36,6 +36,8 @@ export const game = {
   /** people close enough to hear me */
   near: 0,
   typing: false,
+  /** just came through the start card: show how to walk */
+  help: false,
 };
 
 export const plan = () => PLANS[game.place];
@@ -65,7 +67,20 @@ function stored(): Partial<Pick<Person, "name" | "shirt" | "look">> {
 
 const LATE = 130; // ms
 let ws: WebSocket | null = null;
-const keyTo: Partial<Record<PlaceName, string>> = {}; // gets you your old spot back
+// gets you your old spot back, after a reload too
+const TAB = "campus-walk-spot";
+const last = (() => {
+  try {
+    return JSON.parse(sessionStorage.getItem(TAB) ?? "null") as { place: PlaceName; key: string } | null;
+  } catch {
+    return null;
+  }
+})();
+const keyTo: Partial<Record<PlaceName, string>> = {};
+if (last && last.place in PLANS) {
+  game.place = last.place;
+  keyTo[last.place] = last.key;
+}
 let spot: number | undefined;
 let tries = 0;
 let heardAt = 0;
@@ -80,6 +95,18 @@ export function enter() {
   game.status = "entering";
   changed();
   connect();
+}
+
+/** Back to the start card, to change your name or look. "Walk in" brings you back to your spot. */
+export function leave() {
+  const old = ws;
+  ws = null;
+  clearTimeout(retry);
+  old?.close();
+  spot = undefined;
+  Object.assign(game, { status: "outside", me: null, here: null, near: 0, close: [], path: [], goal: -1, typing: false });
+  guests.clear();
+  changed();
 }
 
 /** Through a door, into the other place. */
@@ -145,6 +172,9 @@ function receive(m: FromServer) {
   switch (m.t) {
     case "welcome":
       keyTo[game.place] = m.key;
+      try {
+        sessionStorage.setItem(TAB, JSON.stringify({ place: game.place, key: m.key }));
+      } catch { /* private window */ }
       tries = 0;
       guests.clear();
       m.people.forEach((p) => guests.set(p.id, settle(p)));

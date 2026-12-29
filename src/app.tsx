@@ -1,8 +1,11 @@
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { LOOKS, NAME_MAX, SHIRTS, TEXT_MAX } from "../shared/protocol.ts";
-import { changed, enter, game, goTo, guests, outfit, room, say, stand, useGame, wave } from "./game.ts";
+import { changed, enter, game, goTo, guests, leave, outfit, room, say, stand, useGame, wave } from "./game.ts";
 import { CampusMap } from "./map.tsx";
 import { Scene } from "./scene.tsx";
+
+// You said who you are last time, so a reload walks straight back in.
+if (outfit.name) enter();
 
 export function App() {
   useGame();
@@ -11,11 +14,10 @@ export function App() {
   useEffect(() => {
     Promise.allSettled([document.fonts.load('40px "Rozha One"'), document.fonts.load('600 40px "Hanken Grotesk Variable"')]).then(() => setReady(true));
   }, []);
-  const inside = game.status === "inside" || game.status === "lost";
   return (
     <>
       <div className="stage">{ready && <Scene />}</div>
-      {inside ? <Inside key={game.place} /> : <Door />}
+      {game.status === "outside" || game.status === "full" ? <Door /> : game.status === "entering" ? <p className="note" role="status">On the way…</p> : <Inside key={game.place} />}
     </>
   );
 }
@@ -34,6 +36,7 @@ function Door() {
     e.preventDefault();
     if (!name.trim()) return;
     outfit.name = name.trim();
+    game.help = true;
     enter();
   };
   const look = (by: number) => {
@@ -42,48 +45,51 @@ function Door() {
   };
   return (
     <main className="door">
-      <form className="board" onSubmit={go}>
-        <h1>Campus Walk</h1>
-        <p>Sinhgad College of Engineering, Vadgaon, as a place you can walk around in together. Go up to someone and talk: only people close by can hear you.</p>
-
-        <label htmlFor="name">Your name</label>
-        <input id="name" value={name} onChange={(e) => setName(e.target.value)} maxLength={NAME_MAX} autoComplete="given-name" autoFocus={matchMedia("(pointer: fine)").matches} required />
-
-        <fieldset className="shirts">
-          <legend>Shirt</legend>
-          {SHIRTS.map((c, i) => (
-            <input key={c} type="radio" name="shirt" aria-label={SHIRT_NAMES[i]} checked={outfit.shirt === i} onChange={() => { outfit.shirt = i; changed(); }} style={{ background: c }} />
-          ))}
-        </fieldset>
-        <div className="look">
+      <form className="pass" onSubmit={go}>
+        <header>
+          <h1>Campus Walk</h1>
+          <span>Visitor pass</span>
+        </header>
+        <div className="row">
+          <label htmlFor="name">Name</label>
+          <input id="name" value={name} onChange={(e) => setName(e.target.value)} maxLength={NAME_MAX} autoComplete="given-name" autoFocus={matchMedia("(pointer: fine)").matches} required />
+        </div>
+        <div className="row">
+          <span id="shirt">Shirt</span>
+          <div className="shirts" role="radiogroup" aria-labelledby="shirt">
+            {SHIRTS.map((c, i) => (
+              <input key={c} type="radio" name="shirt" aria-label={SHIRT_NAMES[i]} checked={outfit.shirt === i} onChange={() => { outfit.shirt = i; changed(); }} style={{ background: c }} />
+            ))}
+          </div>
+        </div>
+        <div className="row">
           <span id="look">Look</span>
-          <div role="group" aria-labelledby="look">
+          <div className="look" role="group" aria-labelledby="look">
             <button type="button" onClick={() => look(-1)} aria-label="Previous look">‹</button>
             <output>{outfit.look + 1} of {LOOKS}</output>
             <button type="button" onClick={() => look(1)} aria-label="Next look">›</button>
           </div>
         </div>
-
-        <button className="go" disabled={game.status === "entering"}>{game.status === "entering" ? "On the way…" : "Walk in"}</button>
-        <p className="count" role="status">
+        <button className="go">Walk in</button>
+        <p role="status">
           {game.status === "full" ? "It is full right now. Try again in a bit." : count === null ? "\u00a0" : count === 0 ? "Nobody here yet. You are the first." : count === 1 ? "One person is here." : `${count} people are here.`}
+          {room === "main" && <> <a href={privateRoom}>Private campus</a></>}
         </p>
-        {room === "main" && <p className="count"><a href={privateRoom}>Get a private campus</a> just for your friends.</p>}
-        <p className="small">Made by a student. Not an official site of the college.</p>
+        <small>Sinhgad College of Engineering, Vadgaon. Made by a student, not an official site.</small>
       </form>
     </main>
   );
 }
 
 const HELP = {
-  campus: ["Walk with WASD or the arrow keys, hold Shift to run, or click where you want to go. Press M for the map. Drag to look around.", "Tap where you want to go. Open the map to jump further. Drag to look around, pinch to zoom."],
-  cafe: ["Walk with WASD or the arrow keys, or click where you want to go. Click a chair to sit.", "Tap the floor to walk, tap a chair to sit."],
+  campus: ["WASD to walk, Shift to run, or click a spot. Drag to look. M for the map.", "Tap to walk, drag to look, pinch to zoom."],
+  cafe: ["WASD to walk, or click a spot. Click a chair to sit.", "Tap to walk, tap a chair to sit."],
 };
 
 function Inside() {
   const [text, setText] = useState("");
   const [copied, setCopied] = useState(false);
-  const [help, setHelp] = useState(true);
+  const [help, setHelp] = useState(game.help);
   const [map, setMap] = useState(false);
   const outside = game.place === "campus";
   const input = useRef<HTMLInputElement>(null);
@@ -99,7 +105,8 @@ function Inside() {
       }
       if (e.code === "KeyM" && !(e.target instanceof HTMLInputElement) && outside) setMap((m) => !m);
     };
-    const t = setTimeout(() => setHelp(false), 14_000);
+    game.help = false;
+    const t = setTimeout(() => setHelp(false), 10_000);
     addEventListener("keydown", onKey);
     return () => { removeEventListener("keydown", onKey); clearTimeout(t); };
   }, [outside]);
@@ -125,17 +132,14 @@ function Inside() {
   return (
     <>
       <header className="top">
-        <strong>{outside ? "Campus Walk" : "Foodcourt"}</strong>
-        <span>{guests.size === 1 ? "Just you so far" : `${guests.size} people here`}</span>
+        <strong>{game.here?.name ?? (outside ? "Campus Walk" : "Foodcourt")}</strong>
+        <span title="People here" aria-label={`${guests.size} here`}>{guests.size}</span>
         {outside ? <button type="button" onClick={() => setMap(true)}>Map</button> : <button type="button" onClick={() => goTo("campus")}>Go outside</button>}
         <button type="button" onClick={copy}>{copied ? "Copied" : "Invite"}</button>
+        <button type="button" className="me" onClick={leave} aria-label="Change your name and look" title="Change your name and look"><i style={{ background: SHIRTS[outfit.shirt] }} />{outfit.name}</button>
       </header>
-      {game.status === "lost" && <p className="lost" role="alert">Connection lost. Getting you back to your spot…</p>}
-      {help && game.status === "inside" && (
-        <p className="help">{HELP[game.place][touch ? 1 : 0]}</p>
-      )}
+      {game.status === "lost" ? <p className="note" role="alert">Connection lost. Getting you back…</p> : help && <p className="note">{HELP[game.place][touch ? 1 : 0]}</p>}
       {map && <CampusMap onClose={() => setMap(false)} />}
-      {game.here && !help && <p className="here">{game.here.name}</p>}
       <div className="talk">
         {game.here?.door && <button type="button" className="go enter" onClick={() => goTo(game.here!.door!)}>Go into {game.here.name}</button>}
         <ol className="log" ref={log} aria-live="polite" tabIndex={lines.length > 3 ? 0 : -1} aria-label="What you heard">
@@ -150,14 +154,14 @@ function Inside() {
             onBlur={() => type(false)}
             onKeyDown={(e) => e.key === "Escape" && e.currentTarget.blur()}
             maxLength={TEXT_MAX}
-            placeholder={game.near === 0 ? "Nobody near enough to hear" : game.near === 1 ? "1 person can hear you" : `${game.near} people can hear you`}
+            placeholder={game.near === 0 ? "Nobody in earshot" : `${game.near} can hear you`}
             aria-label="Say something"
             autoComplete="off"
             enterKeyHint="send"
           />
-          <button className="go">Say</button>
+          {text.trim() && <button className="go">Say</button>}
           <button type="button" onClick={wave}>Wave</button>
-          {seated && <button type="button" onClick={stand}>Stand up</button>}
+          {seated && <button type="button" onClick={stand}>Stand</button>}
         </form>
       </div>
     </>

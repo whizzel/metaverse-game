@@ -60,6 +60,9 @@ const FOOD = [31, 84];
 export const BANK = { x: 170.5, z: -295.5, r: -Math.PI / 2 };
 /** Sinhgad Shopping Complex with the Snacks Centre, across the road from C1. */
 export const MART = { x: 133.5, z: -300, w: 25, d: 13, h: 3.5 };
+/** Long tiled-roof shop strip (Fruit Center, Medical, Laundry, Manju) on the north side of the road toward the pool. */
+// ponytail: traced from the satellite map and street photo; exact bay divisions and names are approximate
+export const FOOD_ROW = { x: 182.25, z: -322.6, w: 32.5, d: 5.2, r: 0.036 };
 
 /** Hanuman temple, on the road in front of Dental, with the second ground behind it. */
 export const TEMPLE = { x: 109.5, z: -396, r: -Math.PI / 2 - 0.12 };
@@ -68,6 +71,22 @@ export const SUNSET = { x: 109.5, z: -309.5, r: -0.8 };
 /** Courts between the white blocks and the cliff, north of the cricket ground. */
 export const COURTS = [{ x: 0, z: -379, w: 15, d: 28 }, { x: 17, z: -379, w: 15, d: 28 }];
 export const POOL = { x: 226, z: -353, w: 11, d: 27, round: { x: 211.5, z: -346, r: 5 } };
+/** Low perimeter walls flanking the road between SpringDale football ground and the pool compound. */
+// ponytail: traced from satellite photo; wall gaps keep the pool and ground landmarks reachable
+export const POOL_WALL = [
+  [205.6, -342.5, 0.35, 13],  // south-west wall beside round pool
+  [205.6, -361, 0.35, 12],    // north-west wall beside pool entrance
+  [220.5, -367.5, 29.8, 0.35], // north wall separating pool from Spring Dale school
+];
+export const SPRINGDALE_WALL = [
+  [197.6, -357.5, 0.4, 9],
+  [197.6, -393, 0.4, 46],
+];
+/**
+ * A block of the boys hostel: four wings around a courtyard that you can walk into. x, z is the middle of its front, on the road.
+ * ponytail: a link gave only how far east it is. This is the one block there that is big enough for a courtyard, so it is a guess.
+ */
+export const HOSTEL = { id: 1526029180, x: -62.35, z: 132.5, r: 2.9, w: 24.2, d: 32.4, wing: 6.2, way: { x: 2, w: 3.4 }, floors: 4 };
 /** The canteen behind Kashibai Navale, above a stone wall along the road. */
 export const CANTEEN = { x: 183, z: 118.6, w: 22, d: 5 };
 /** The round stairwell next to it. */
@@ -114,7 +133,7 @@ export const BUILDINGS: Building[] = data.buildings.map((b) => {
   const block = known?.[2];
   // Only a few buildings have their floors on the map. The rest is a guess from the size.
   // the pink building and the white blocks at the cricket ground are counted on photos
-  const counted = { 360497263: 5, 360291860: 5, 360291901: 5, 360291819: 5, 360291864: 5, 365522063: 1 }[b.id];
+  const counted = { 360497263: 5, 360291860: 5, 360291901: 5, 360291819: 5, 360291864: 5, 365522063: 1, 365522069: 1 }[b.id];
   return { id: b.id, p, area: b.area, college, block, mid: middle(p), floors: counted ?? (block ? (block.style === "hall" ? 2 : 4) : b.floors ?? (college ? 5 : b.area > 700 ? 4 : b.area > 220 ? 3 : 1 + (b.id % 3))) };
 });
 
@@ -134,6 +153,7 @@ const FLATS = ([
   { p: rect(-74, -396, 27, -362), y: 32.5, skirt: 9 },
   { p: FIELDS.find((f) => f.id === 1160822415)!.p, y: 57, skirt: 8 },
   { p: rect(205, -368, 234, -339), y: 60.8, skirt: 3 },
+  { p: BUILDINGS.find((b) => b.id === HOSTEL.id)!.p, y: 44.05, skirt: 5 },
   // the road behind Kashibai Navale, then the college itself on its terrace, then the parking in front
   { p: rect(152, 123.5, 248, 139), y: 55.3, skirt: 30, tilt: 0.034 },
   { p: rect(152, 79, 230, 121.5), y: 57.4, skirt: 6, tilt: 0.02 },
@@ -301,6 +321,7 @@ const key = (x: number, z: number) => Math.floor(x / CELL) * 4096 + Math.floor(z
 const grid = new Map<number, { b: Building[]; t: Spot[] }>();
 const cell = (k: number) => grid.get(k) ?? (grid.set(k, { b: [], t: [] }), grid.get(k)!);
 for (const b of BUILDINGS) {
+  if (b.id === HOSTEL.id) continue; // its wings follow below, with a way in
   const [xs, zs] = [b.p.map((q) => q[0]), b.p.map((q) => q[1])];
   for (let x = Math.min(...xs) - CELL; x < Math.max(...xs) + CELL * 2; x += CELL) for (let z = Math.min(...zs) - CELL; z < Math.max(...zs) + CELL * 2; z += CELL) cell(key(x, z)).b.push(b);
 }
@@ -325,7 +346,7 @@ export function doorway({ p, block }: Building) {
 }
 /** Pillars of a porch, or the front of the stage, measured from the door. */
 export const porch = ({ style, out }: Block) => (style === "ledge" ? [-4.4, -1.8, 1.8, 4.4].map((x) => [x, out - 0.35, 0.5, 0.5]) : style === "hall" ? [[0, 0.6, 18, 1.2]] : []);
-function solid(from: Spot, r: number, parts: number[][], low = false) {
+function solid(from: Spot, r: number, parts: number[][], low = false, of?: Building) {
   const [s, c] = [Math.sin(r), Math.cos(r)];
   for (const [x, z, w, d] of parts) {
     const p = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]): P => {
@@ -333,7 +354,7 @@ function solid(from: Spot, r: number, parts: number[][], low = false) {
       return [from.x + lx * c + lz * s, from.z - lx * s + lz * c];
     });
     const [mid, reach] = [middle(p), Math.hypot(w, d) / 2 + CELL];
-    const b: Building = { id: 0, p, area: 0, floors: 1, college: false, mid, low };
+    const b: Building = { id: of?.id ?? 0, p, area: 0, floors: of?.floors ?? 1, college: false, mid, low };
     for (let i = Math.floor((mid.x - reach) / CELL); i <= (mid.x + reach) / CELL; i++) for (let j = Math.floor((mid.z - reach) / CELL); j <= (mid.z + reach) / CELL; j++) cell(i * 4096 + j).b.push(b);
   }
 }
@@ -343,6 +364,18 @@ for (const f of STEPS) if (f.walls) {
   solid(f, f.r, [-1, 1].flatMap((s) => [[s * (f.width / 2 + 0.17), long / 2, 0.34, long], [s * 4.1, -0.9, 2.2, 2.2]]));
 }
 for (const b of BUILDINGS) if (b.block) solid(b.block.door, doorway(b).r, porch(b.block));
+/** Cultural Center surroundings, measured from its door (x right facing the front, z out toward the plaza). */
+// ponytail: placed by eye from street photos and the road curve; not surveyed
+export const CC_PARTS = [
+  [10.2, 0.55, 1.5, 0.55],   // foundation plaque monument
+  [14.2, 0.3, 6.4, 0.55],    // rubble-stone retaining wall
+  [10.2, 14.9, 0.9, 4.6],    // plaza edge kerb and golden hedge
+  [-11.6, -4, 0.7, 0.7],     // conifer beside the left corner
+];
+{
+  const cc = BUILDINGS.find((b) => b.id === 360291921)!;
+  solid(cc.block!.door, doorway(cc).r, CC_PARTS, true);
+}
 /** A line next to the avenue, in pieces of about `piece` metres. Above 0 is the side of the buildings. `r` points along it. */
 export function alongAvenue(off: number, piece: number, keep: (x: number, z: number) => boolean = () => true): (Spot & { r: number; long: number })[] {
   const { p } = AVENUE;
@@ -409,6 +442,8 @@ export const CARS: (Spot & { r: number; look: number })[] = [];
   for (let d = 2.8; d < 62; d += 4.9) if (Math.abs(d - 35.4) > 5 && Math.abs(d - 13.5) > 4 && roll() < 0.85) park(ax + ex * d - ez * -1.9, az + ez * d + ex * -1.9, Math.atan2(ex, ez) + (roll() < 0.4 ? Math.PI : 0));
   for (let i = 0; i < 9; i++) for (const [x, r] of [[189.5, 1], [201.5, -1]]) if (roll() < 0.8) park(x, 45 + i * 2.7, (r * Math.PI) / 2 + (roll() - 0.5) * 0.08);
   for (const [x, z] of [[131, -262], [134, -262.3], [137.2, -262], [143, -230], [143.2, -226.5], [122, -170], [126, -176], [128.6, -176.3]]) park(x, z, x > 142 ? Math.PI / 2 : roll() * 0.12);
+  // four cars parked in the lane east of the swimming pool, seen in the satellite photo
+  for (const z of [-341, -345, -349, -353]) park(237.2, z, Math.PI / 2);
 }
 /** Tar from the wall of Dental to the temple and the trees across the road. */
 export const FORECOURT: P[] = [[93, -384], [105.5, -318], [118, -322], [113, -360], [109, -390], [108, -402], [97, -402]];
@@ -432,12 +467,23 @@ solid(TEMPLE, TEMPLE.r, Object.values(TEMPLE_PARTS));
 solid(SUNSET, SUNSET.r, [[0, 0, 11, 0.25]], true);
 solid(POOL, 0, [[0, 0, POOL.w, POOL.d]], true);
 solid(POOL.round, 0, [[0, 0, 8.4, 8.4]], true);
+for (const [x, z, w, d] of [...POOL_WALL, ...SPRINGDALE_WALL]) solid({ x, z }, 0, [[0, 0, w, d]], true);
+{
+  const { w, d, wing, way } = HOSTEL;
+  const [left, right] = [way.x - way.w / 2 + w / 2, w / 2 - way.x - way.w / 2];
+  solid(HOSTEL, HOSTEL.r, [
+    [-w / 2 + left / 2, -wing / 2, left, wing], [w / 2 - right / 2, -wing / 2, right, wing], [0, wing / 2 - d, w, wing],
+    ...[-1, 1].map((s) => [(s * (w - wing)) / 2, -d / 2, wing, d]),
+  ], false, BUILDINGS.find((b) => b.id === HOSTEL.id));
+  solid(HOSTEL, HOSTEL.r, [[5.4, 2.9, 1.3, 0.8], [9.2, 2.9, 6, 0.4], [-2.1, 3, 1.9, 0.2], [-0.9, 2.2, 0.8, 1.7]], true); // the pillar, the wall and the gate
+}
 solid(CANTEEN, 0, [[0, 0, CANTEEN.w, CANTEEN.d]]);
 solid(STAIR, 0, [[0, 0, 4.4, 4.4]]);
 solid(TERRACE_WALL, 0, [[0, 0, TERRACE_WALL.w, TERRACE_WALL.d]], true);
 for (const b of BARRIERS) solid(b, b.r, [[0, 0, 2.2, 0.4]], true);
 solid(SHED, SHED.r, [[0, 0, SHED.w, SHED.d]]);
 solid(MART, 0, [[0, 0, MART.w, MART.d]]);
+solid(FOOD_ROW, FOOD_ROW.r, [[0, 0, FOOD_ROW.w, FOOD_ROW.d]]);
 /** Concrete benches in front of C1 and C2, looking at the road. */
 export const BENCHES = [-284, -261, -229, -198].map((z) => {
   const c = CURB.reduce((m, n) => (Math.abs(n.z - z) < Math.abs(m.z - z) ? n : m));
@@ -493,7 +539,7 @@ export const TREES: Tree[] = (() => {
     if (inside(YARD, x, z)) return;
     if (COURTS.some((c) => Math.abs(c.x - x) < c.w / 2 + 2 && Math.abs(c.z - z) < c.d / 2 + 2) || Math.hypot(TEMPLE.x - 4 - x, TEMPLE.z - z) < 9 || Math.hypot(SUNSET.x - 6 - x, SUNSET.z + 6 - z) < 14 || (x > 203 && x < 236 && z > -370 && z < -337)) return;
     // keep the doors, the bank, the shops and the gate in sight
-    if (Math.hypot(BANK.x - 5 - x, BANK.z - z) < 13 || (Math.abs(MART.x - x) < MART.w / 2 + 6 && Math.abs(MART.z - z) < MART.d / 2 + 6)) return;
+    if (Math.hypot(BANK.x - 5 - x, BANK.z - z) < 13 || (Math.abs(MART.x - x) < MART.w / 2 + 6 && Math.abs(MART.z - z) < MART.d / 2 + 6) || (Math.abs(FOOD_ROW.x - x) < FOOD_ROW.w / 2 + 2 && Math.abs(FOOD_ROW.z - z) < FOOD_ROW.d / 2 + 2.5)) return;
     if (Math.hypot(GATE.x - x, GATE.z - z) < 15 || NAMES.some(([, , b]) => Math.hypot(b.door.x - x, b.door.z - z) < (b.code?.[0] === "D" ? 25 : view))) return;
     // next to a building there is less room for the crown
     out.push({ x, z, s: Math.min(0.85 + grown + roll() * 0.5, kind > 2 ? 9 : 0.35 + room * 0.11), kind });
@@ -712,12 +758,17 @@ const LANDMARKS: Landmark[] = [
   { name: "Parking", at: { x: 130, z: -215 }, x: 144, z: -212, r: -2.1 },
   { name: "Hanuman Temple", at: TEMPLE, x: 98.5, z: -394.5, r: Math.PI / 2 },
   { name: "Sunset Point", at: SUNSET, x: 112, z: -312.2, r: SUNSET.r },
+  { name: "Boys Hostel, A Block", at: { x: HOSTEL.x, z: HOSTEL.z }, x: -62.7, z: 125.7, r: HOSTEL.r + Math.PI },
+  { name: "A Block Courtyard", at: { x: -66.2, z: 148.2 }, x: -67.2, z: 143.8, r: HOSTEL.r + Math.PI },
   { name: "Canteen", at: { x: CANTEEN.x, z: CANTEEN.z + 3 }, x: 168, z: 127, r: 2 },
   { name: "College Parking", at: { x: 199, z: 40 }, x: 196, z: 70, r: Math.PI },
-  { name: "Second Ground", at: { x: 151, z: -390 }, x: 150, z: -366, r: Math.PI },
+  { name: "SpringDale Football Ground", at: { x: 151, z: -390 }, x: 150, z: -366, r: Math.PI },
   { name: "Swimming Pool", at: POOL, x: 216.5, z: -352, r: Math.PI / 2 },
+  { name: "Spring Dale School", at: BUILDINGS.find((b) => b.id === 360291913)!.mid, x: 202.4, z: -392, r: Math.PI / 2 },
+  { name: "North Block", at: BUILDINGS.find((b) => b.id === 360291879)!.mid, x: 286, z: -319.8, r: Math.PI - 0.25 },
   { name: "Central Bank", at: BANK, x: 160, z: -295.5, r: Math.PI / 2 },
   { name: "Snacks Centre", at: { x: MART.x + MART.w / 2, z: MART.z }, x: 153.6, z: -300, r: -Math.PI / 2 },
+  { name: "Sinhgad Fruit Center", at: { x: FOOD_ROW.x, z: FOOD_ROW.z }, x: 182.25, z: -315.8, r: Math.PI },
   ...STEPS.filter((f) => f.name).map((f) => {
     const back = f.walls ? 5.5 : 1;
     return { name: f.name!, at: { x: f.x + Math.sin(f.r) * 6, z: f.z + Math.cos(f.r) * 6 }, x: f.x - Math.sin(f.r) * back, z: f.z - Math.cos(f.r) * back, r: f.r };
