@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { BoxGeometry, type CanvasTexture, Color, CylinderGeometry, CircleGeometry, ShapeUtils, SphereGeometry, TorusGeometry, Vector2 } from "three";
-import { BIKES, CURB, height, HUT, PARAPET, PARKING } from "../shared/campus.ts";
+import { BIKES, CURB, height, HUT, LEDGE, PARAPET, PARKING } from "../shared/campus.ts";
 import { dice } from "../shared/plan.ts";
 import { Pile, world } from "./campus.tsx";
 import { join, Many, type Part, type Place } from "./furniture.tsx";
@@ -95,12 +95,12 @@ const flake = new CircleGeometry(0.05, 6).scale(1.3, 0.6, 1).rotateX(-Math.PI / 
 const [CREAM, STONE, GRANITE, PALE] = ["#dfe0b4", "#a9a49a", "#c4c1ba", "#d7d8bd"].map((c) => new Color(c));
 
 export function Parking({ stones, skin }: { stones: CanvasTexture; skin: CanvasTexture }) {
-  const made = useMemo(() => ({ floor: gravel(), curb: wall(CURB, 0.2, 0.5, 0.05, STONE, GRANITE), parapet: wall(PARAPET, 0.14, 0.62, 0.02, CREAM, PALE), fence: fence() }), []);
+  const made = useMemo(() => ({ floor: gravel(), curb: wall(CURB, 0.2, 0.5, 0.05, STONE, GRANITE), parapet: wall(PARAPET, 0.14, 0.62, 0.02, CREAM, PALE), fence: fence(), ledge: wall(LEDGE, 0.16, 0.5, 0.05, CREAM, GRANITE) }), []);
   const y = height(HUT.x, HUT.z);
   return (
     <>
       <mesh geometry={made.floor} receiveShadow><meshStandardMaterial vertexColors map={stones} roughness={1} polygonOffset polygonOffsetUnits={-3} /></mesh>
-      {[made.curb, made.parapet].map((g) => <mesh key={g.uuid} geometry={g} castShadow receiveShadow><meshStandardMaterial vertexColors map={skin} roughness={0.95} side={2} /></mesh>)}
+      {[made.curb, made.parapet, made.ledge].map((g) => <mesh key={g.uuid} geometry={g} castShadow receiveShadow><meshStandardMaterial vertexColors map={skin} roughness={0.95} side={2} /></mesh>)}
       <mesh geometry={made.fence} castShadow><meshStandardMaterial vertexColors roughness={0.6} side={2} /></mesh>
       <Many geometry={black} at={bikes.map((b) => ({ ...b, color: undefined }))}><meshStandardMaterial color="#17181a" roughness={0.55} /></Many>
       <Many geometry={paint} at={bikes}><meshStandardMaterial roughness={0.3} metalness={0.15} /></Many>

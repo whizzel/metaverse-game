@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { BufferGeometry, Color, CylinderGeometry, DoubleSide, Float32BufferAttribute, type Material, Vector3 } from "three";
-import { height, TREES } from "../shared/campus.ts";
+import { height, HEDGES, TREES } from "../shared/campus.ts";
 import { dice } from "../shared/plan.ts";
 import { join, Many, type Part, type Place } from "./furniture.tsx";
 import { bark, frond, leafage } from "./paint.ts";
@@ -106,6 +106,17 @@ const areca = {
   leaves: stems.reduce((made, [x, z, h], i) => fronds(20 + i, 7, 2.1, 0.95, h, 1.35, 1.9, made, [x, z]), new Cards()).done(),
 };
 
+/** A clipped ball on a thin stem, and one piece of a clipped hedge. */
+const ball = { trunk: new CylinderGeometry(0.06, 0.09, 2.6, 7).translate(0, 1.2, 0), leaves: crown(61, [[0, 2.7, 0, 1.25]], 90, 0.95) };
+const clipped = crown(67, [[-0.3, 0.45, 0, 0.5], [0.3, 0.45, 0, 0.5], [0, 0.62, 0, 0.42]], 16, 0.6);
+const hedge: Place[] = HEDGES.flatMap(([x, z, w, d]) => {
+  const [n, m] = [Math.ceil((w * 2) / 0.8), Math.ceil((d * 2) / 0.8)];
+  return Array.from({ length: n * m }, (_, i): Place => {
+    const [px, pz] = [x - w + ((i % n) + 0.5) * ((w * 2) / n), z - d + (Math.floor(i / n) + 0.5) * ((d * 2) / m)];
+    return { x: px, z: pz, y: height(px, pz) - 0.05, r: i * 1.9, color: ["#9fae3c", "#b3bd45", "#8b9f38"][i % 3] };
+  });
+});
+
 const at = (kinds: number[], tint?: (kind: number, i: number) => string): Place[] =>
   TREES.map((t, i) => ({ t, i })).filter(({ t }) => kinds.includes(t.kind)).map(({ t, i }) => ({ x: t.x, z: t.z, y: height(t.x, t.z) - 0.08, r: i * 1.7, s: t.s, color: tint?.(t.kind, i) }));
 
@@ -125,6 +136,7 @@ export function Plants() {
     broad: KINDS.map((_, k) => ({ trunks: at([k]), leaves: at([k], (kind, i) => LEAVES[kind][i % 3]) })),
     royals: at([3]), arecas: at([4]),
     royalLeaves: at([3], (_, i) => ["#6f9448", "#7d9d4e"][i % 2]), arecaLeaves: at([4], (_, i) => ["#5f9440", "#73a244", "#87a84a"][i % 3]),
+    balls: at([5]), ballLeaves: at([5], () => "#5d7f3a"),
   }), []);
   const green = (map: typeof leaf) => <meshStandardMaterial ref={leafy} map={map.color} alphaMap={map.shape} alphaTest={0.42} vertexColors side={DoubleSide} roughness={0.75} />;
   return (
@@ -138,6 +150,9 @@ export function Plants() {
       <Many geometry={royal.trunk} at={made.royals}><meshStandardMaterial ref={leafy} map={skin} color="#d6cbb8" roughness={1} /></Many>
       <Many geometry={royal.shaft} at={made.royals}><meshStandardMaterial color={new Color("#7f9a55")} roughness={0.6} /></Many>
       <Many geometry={royal.leaves} at={made.royalLeaves}>{green(blade)}</Many>
+      <Many geometry={ball.trunk} at={made.balls}><meshStandardMaterial color="#6f5f4c" roughness={1} /></Many>
+      <Many geometry={ball.leaves} at={made.ballLeaves}>{green(leaf)}</Many>
+      <Many geometry={clipped} at={hedge}>{green(leaf)}</Many>
       <Many geometry={areca.trunk} at={made.arecas}><meshStandardMaterial color="#8d9a55" roughness={0.8} /></Many>
       <Many geometry={areca.leaves} at={made.arecaLeaves}>{green(blade)}</Many>
     </>

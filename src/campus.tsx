@@ -2,11 +2,12 @@ import { Html } from "@react-three/drei";
 import { type ThreeEvent, useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
 import { BackSide, BoxGeometry, BufferGeometry, Color, ConeGeometry, CylinderGeometry, type DirectionalLight, DoubleSide, ExtrudeGeometry, Float32BufferAttribute, IcosahedronGeometry, PlaneGeometry, ShaderMaterial, Shape, ShapeUtils, Vector2 } from "three";
-import { baseOf, BLOCK_H, BUILDINGS, type Building, CRICKET, doorway, edgeNear, FIELDS, FLOOR_H, GATE, GATE_PARTS, GROUND, height, inBounds, land, porch, ROADS, roofOf, STEPS, worked } from "../shared/campus.ts";
+import { BANK, baseOf, BLOCK_H, BUILDINGS, type Building, CRICKET, doorway, edgeNear, FIELDS, FLOOR_H, GATE, GATE_PARTS, GROUND, height, inBounds, land, porch, ROADS, roofOf, STEPS, worked } from "../shared/campus.ts";
 import type { Spot } from "../shared/plan.ts";
 import { type Guest, game, plan, useGame } from "./game.ts";
 import { join, Many, type Part, type Place } from "./furniture.tsx";
 import { boards, concrete, facade, gateBoard, gravel, grit, nameBoard, SKIN, stageDoor } from "./paint.ts";
+import { Bank, Gate, Marathi, Mart } from "./fronts.tsx";
 import { Avenue } from "./avenue.tsx";
 import { Parking } from "./parking.tsx";
 import { type Place as Named, sees } from "./sight.ts";
@@ -136,8 +137,9 @@ function lawns() {
 const PAINTED = ["#e0a526", "#c8372d", "#2f8fa3", "#efe9dc", "#d9632b", "#4c9a4a", "#7b57a6"];
 function stairs() {
   const pile = new Pile();
-  const [tread, riser, wall, iron, brick] = ["#8d8a84", "#66615a", "#7a6f63", "#25272a", "#a8604a"].map((c) => new Color(c));
+  const [pale, tread, riser, wall, iron, brick] = ["#aaa59b", "#8d8a84", "#66615a", "#7a6f63", "#25272a", "#a8604a"].map((c) => new Color(c));
   for (const f of STEPS) {
+    const path = !f.name;
     const [s, c] = [Math.sin(f.r), Math.cos(f.r)];
     const at = (side: number, up: number, y: number) => [f.x + s * up + c * side, y, f.z + c * up - s * side];
     const box = (a0: number, a1: number, u0: number, u1: number, y0: number, y1: number, t: Color) => {
@@ -150,7 +152,7 @@ function stairs() {
     const w = f.width / 2;
     f.levels.forEach((y, i) => {
       const [u0, u1] = [i * f.tread, (i + 1) * f.tread];
-      box(-w, w, u0, u1, y - 3, y, tread);
+      box(-w, w, u0, u1, y - 3, y, path ? pale : tread);
       const low = i ? f.levels[i - 1] : land(f.x, f.z) - 0.3;
       pile.quad(at(w, u0 - 0.012, low), at(-w, u0 - 0.012, low), at(-w, u0 - 0.012, y - 0.03), at(w, u0 - 0.012, y - 0.03), f.walls ? new Color(PAINTED[i % PAINTED.length]) : riser);
       if (!f.walls) return;
@@ -319,7 +321,10 @@ function photoWall(b: Building, [ax, az]: number[], [bx, bz]: number[], plain: P
   const mid = (door.x - ax) * ux + (door.z - az) * uz;
   const here = mid > 0 && mid < len && Math.abs((door.x - ax) * -uz + (door.z - az) * ux) < 0.5;
   const balcony = here && len < 6; // C blocks have a plain wall here, D blocks an open stairwell
-  if (here) box(mid - 4, mid + 4, base + 2.75, base + 3.7, slab, C3.SLAB);
+  const wide = b.block!.code === "C-1" ? 5.4 : 4;
+  if (here) box(mid - wide, mid + wide, base + 2.75, base + 3.7, slab, C3.SLAB);
+  // the bank has its own door in C1
+  const bank = b.block!.code === "C-1" && Math.abs((BANK.x - ax) * -uz + (BANK.z - az) * ux) < 0.6 ? (BANK.x - ax) * ux + (BANK.z - az) * uz : undefined;
   for (let f = 0; f < b.floors; f++) {
     const y = base + f * BLOCK_H + 1.15;
     if (balcony) {
@@ -330,7 +335,7 @@ function photoWall(b: Building, [ax, az]: number[], [bx, bz]: number[], plain: P
       continue;
     }
     if (len < 5) continue;
-    const spans = here && !f ? [[0.4, mid - 4.1], [mid + 4.1, len - 0.4]] : [[0.4, len - 0.4]];
+    const spans = here && !f ? [[0.4, mid - wide - 0.1], [mid + wide + 0.1, len - 0.4]] : bank && !f ? [] : [[0.4, len - 0.4]];
     // upstairs the boxes are deep and stand on a slope of concrete, downstairs they sit on a thick wall
     const deep = f ? 1.15 : 0.55;
     const [lip, head] = [y - 0.16, y + 1.62];
@@ -456,6 +461,8 @@ export function Campus({ onWalk }: { onWalk: (e: ThreeEvent<MouseEvent>) => void
       <Parking stones={stones} skin={skin} />
       <Many geometry={bed} at={beds}><meshStandardMaterial color="#6f6358" roughness={1} /></Many>
       <Many geometry={hedge} at={beds}><meshStandardMaterial color="#a9b93a" roughness={1} flatShading /></Many>
+      <Bank />
+      <Mart />
       <Wicket />
       <MainGate />
       <Boards />
@@ -475,11 +482,13 @@ function Boards() {
   return made.map(({ k, y, r, name, side, depts }) => (
     <group key={k.door.x} position={[k.door.x, y, k.door.z]} rotation-y={r}>
       {/* the maroon one hangs on the wall next to the door */}
-      {name && <mesh position={k.style === "framed" ? [8, 3.25, 0.66] : [0, 3.22, k.out + 0.06]}><planeGeometry args={k.style === "ledge" ? [9.6, 0.95] : k.style === "framed" ? [11, 1.2] : [7.6, 0.95]} /><meshStandardMaterial map={name} roughness={0.7} /></mesh>}
-      {side && [-1, 1].map((s) => <mesh key={s} position={[s * 4.06, 3.22, k.out / 2]} rotation-y={(s * Math.PI) / 2}><planeGeometry args={[k.out - 0.1, 0.95]} /><meshStandardMaterial map={side} roughness={0.7} /></mesh>)}
+      {name && <mesh position={k.style === "framed" ? [8, 3.25, 0.66] : [0, 3.22, k.out + 0.06]}><planeGeometry args={k.style === "ledge" ? [9.6, 0.95] : k.style === "framed" ? [11, 1.2] : k.code === "C-1" ? [10.4, 0.95] : [7.6, 0.95]} /><meshStandardMaterial map={name} roughness={0.7} /></mesh>}
+      {side && [-1, 1].map((s) => <mesh key={s} position={[s * (k.code === "C-1" ? 5.46 : 4.06), 3.22, k.out / 2]} rotation-y={(s * Math.PI) / 2}><planeGeometry args={[k.out - 0.1, 0.95]} /><meshStandardMaterial map={side} roughness={0.7} /></mesh>)}
       {depts && <mesh position={[k.aside ?? 0, k.out > 3 ? 4.12 : 4.28, k.out > 3 ? k.out : 0.06]}><planeGeometry args={[1 + 3.6 * k.depts!.length, 0.8]} /><meshStandardMaterial map={depts} roughness={0.7} /></mesh>}
       {k.style === "ledge" && porch(k).map(([x, z, w]) => <mesh key={x} position={[x, 0.4, z]} castShadow receiveShadow><boxGeometry args={[w, 4.8, w]} /><meshStandardMaterial color="#efece4" roughness={0.9} /></mesh>)}
-      {k.photo && <Doors />}
+      {k.code === "C-3" && <Doors />}
+      {k.photo && k.code !== "C-3" && <Gate block={k} />}
+      {k.marathi && <Marathi text={k.marathi} />}
       {k.style === "hall" && <Stage />}
     </group>
   ));

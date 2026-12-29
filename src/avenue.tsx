@@ -37,9 +37,9 @@ function paving() {
     const north = c.z < -186;
     const steps = STEPS.some((f) => f.walls && Math.abs(f.z - c.z) < 6);
     if (north) strip(-0.1, 2.8, red);
-    if (!hit) {
+    if (!hit || c.z < -290) {
       if (!north) strip(-0.1, 3, path);
-      else if (steps) strip(2.8, 5, red);
+      else if (steps || (c.z < -290 && c.z > -298)) strip(2.8, 5, red);
       continue;
     }
     if (north) strip(2.8, Math.max(3, hit.d + 0.2), grey);
