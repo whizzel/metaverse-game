@@ -6,14 +6,14 @@ Made by a student. This is not an official project of the college.
 
 ## Run it
 
-You need Node 22.18 or newer. There is no database and nothing to configure.
+You need Node 22.18 or newer. There is no database, and nothing you have to configure.
 
 ```sh
 npm install
 npm run dev
 ```
 
-Open http://localhost:5200 in two browser windows and walk into both. To use another port: `PORT=8080 npm run dev`.
+Open http://localhost:5200 in two browser windows and walk into both. To use another port, copy `.env.example` to `.env` and change it there, or run `PORT=8080 npm run dev`.
 
 For the real thing: `npm run build`, then `npm start`. One Node process serves the page and the WebSocket on one port.
 
@@ -45,9 +45,13 @@ To fix a road or a building, correct it on [OpenStreetMap](https://www.openstree
 
 `npm test` checks the rules: every landmark and chair can be reached, honest walking is never refused, and teleporting, speeding and walking through walls are.
 
+## Help build it
+
+New people are welcome. `main` is protected: every change comes in through a pull request that passes the checks and is approved. [CONTRIBUTING.md](CONTRIBUTING.md) explains how to set up, where things are and how to add a building from photos. AI agents follow [AGENTS.md](AGENTS.md).
+
 ## Limits
 
-A campus holds 150 people and draws the nearest 30. Everything lives in the memory of one server process; several servers would need something shared between them, such as Redis.
+A campus holds 150 people and draws the nearest 30. Everything lives in the memory of one server process; several servers would need something shared between them, such as Redis. A restart sends everyone out; browsers come back in by themselves.
 
 ## Credits
 
