@@ -1,6 +1,8 @@
-# Corner Table
+# Campus Walk
 
-A 3D café you can walk around in with other people. Pull up a chair next to someone and talk: only the people near you can hear.
+The Vadgaon campus of Sinhgad College of Engineering, Pune, as a 3D world you walk around in with other people. Run up the hill, meet at the cricket ground, or sit down in the food court. Only people near you can hear you.
+
+Made by a student. This is not an official project of the college.
 
 ## Run it
 
@@ -17,24 +19,36 @@ For the real thing: `npm run build`, then `npm start`. One Node process serves t
 
 | | |
 | --- | --- |
-| Walk | WASD or arrow keys, or click or tap the floor |
-| Sit | Click a chair |
+| Walk | WASD or arrow keys, or click or tap where you want to go |
+| Run | Hold Shift. Long clicks run by themselves |
+| Map | M, then pick a place to jump there |
 | Talk | Enter, type, Enter |
-| Look around | Drag. Scroll or pinch to come closer |
-| Private room | Add `?room=any-name` to the address |
+| Sit | Click a chair in the food court |
+| Look around | Drag. Scroll or pinch to zoom |
+| Private campus | Add `?room=any-name` to the address |
+
+## What is real and what is not
+
+Roads, building outlines, the cricket ground and the hills are real, from OpenStreetMap and satellite height data. Ten buildings are modelled after photos: C1, C2, C3, D1 and D2 of the engineering college, the Cultural Center, Pharmacy, Dental, the Institute of Management and Kashibai Navale. Which side the Kashibai Navale porch is on is a guess. C3 is the first one redone closely after a photo; the others follow one at a time. The parking across the road is traced from a satellite picture, and its small house and bikes are placed by eye. The coloured steps between C1 and C2 and the stone steps in front of the Cultural Center are also from photos, but where they stand is worked out from the slope and the buildings around them.
+
+Everything else about how things look is made up: other buildings, most floor counts and every tree. The main gate stands where the map has a public gate on Sinhgad Institute Road, but its design is made up too.
+
+To fix a road or a building, correct it on [OpenStreetMap](https://www.openstreetmap.org/way/700552485) and run `node scripts/build-campus.mjs`. Names of places are at the top of `shared/campus.ts`.
 
 ## How it works
 
-- **`shared/room.ts`** is the floor plan: walls, tables, chairs, collisions and finding a way around them. The browser and the server run the same file, so they never disagree about where a table is.
-- **`server/cafe.ts`** is one room. Your browser moves you right away and tells the server 15 times a second. The server checks every step: how far you could have walked in that time, and whether something was in the way. If a step is impossible it puts you back.
-- **Chat stays local.** The server only sends a message to people within 4 metres. It never reaches anyone else's browser.
-- **`src/game.ts`** is the connection and everything that moves. Other people are drawn 130 ms late, gliding between updates, so they walk smoothly on an uneven network. If your connection drops, you come back to the same spot within a minute.
-- **`src/furniture.tsx`** and **`src/paint.ts`** build the whole room in code. There are no model or picture files.
+- **`shared/`** holds the two places, the campus and the café in the food court: what is solid, how high the ground is, and how to find a way around things. The browser and the server run the same files, so they never disagree about where a wall is.
+- **`server/place.ts`** is one place with people in it. Your browser moves you right away and tells the server 15 times a second. The server checks every step: how far you could have got in that time, and whether something was in the way. If a step is impossible it puts you back.
+- **You only get what you can see.** People within 90 metres are sent 15 times a second. Everyone else is a dot on the map, sent once a second. Chat goes to people within 4 metres and never reaches another browser.
+- **`src/game.ts`** is the connection and everything that moves. Others are drawn 130 ms late, gliding between updates, so they walk smoothly on an uneven network. If your connection drops, you come back to the same spot within a minute.
+- **`src/campus.tsx`**, **`src/plants.tsx`**, **`src/parking.tsx`** and **`src/furniture.tsx`** build everything you see in code. There are no model or picture files.
 
-`npm test` checks the rules: every chair is reachable, an honest walk is never refused, and teleporting, speeding, walking through the counter, taking a taken chair and spamming are.
+`npm test` checks the rules: every landmark and chair can be reached, honest walking is never refused, and teleporting, speeding and walking through walls are.
 
 ## Limits
 
-Rooms live in the memory of one server process, 24 people each. Several servers would need something shared between them, such as Redis.
+A campus holds 150 people and draws the nearest 30. Everything lives in the memory of one server process; several servers would need something shared between them, such as Redis.
 
-Built with React Three Fiber, `ws` and TypeScript. Fonts: Rozha One and Hanken Grotesk.
+## Credits
+
+Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under the Open Database License. `shared/campus.json` is made from it and is under the same licence. Heights: Copernicus DEM GLO-90 through [Open-Meteo](https://open-meteo.com/). These buildings were modelled by looking at [photos by DesiBoy101](https://commons.wikimedia.org/wiki/Category:Sinhgad_College_of_Engineering) on Wikimedia Commons (CC BY 4.0) and others; no photo is included. Built with React Three Fiber, `ws` and TypeScript. Fonts: Rozha One and Hanken Grotesk.

@@ -3,7 +3,7 @@ import { useFrame } from "@react-three/fiber";
 import { useRef } from "react";
 import { CapsuleGeometry, DoubleSide, type Group, LatheGeometry, MathUtils, SphereGeometry, TorusGeometry, Vector2 } from "three";
 import { SHIRTS } from "../shared/protocol.ts";
-import { type Guest, game } from "./game.ts";
+import { type Guest, game, plan } from "./game.ts";
 
 const SKIN = ["#8d5a3a", "#d9a06f", "#6b4028", "#c68a5c", "#a9714a", "#e6b98f"];
 const HAIR = ["#1c1310", "#2a1710", "#120d0c", "#8c8580", "#1a1111", "#5a3018"];
@@ -53,30 +53,33 @@ export function PersonBody({ g, tag = true }: { g: Guest; tag?: boolean }) {
   const hips = useRef<Group>(null);
   const chest = useRef<Group>(null);
   const limbs = useRef<Record<string, Group | null>>({});
-  const s = useRef({ stride: 0, pace: 0, sit: g.seat >= 0 ? 1 : 0, fresh: true }).current;
+  const s = useRef({ stride: 0, pace: 0, sit: g.seat >= 0 ? 1 : 0, fresh: true, run: 0 }).current;
   const limb = (n: string) => (el: Group | null) => { limbs.current[n] = el; };
 
   useFrame(({ clock }, delta) => {
     const dt = Math.min(delta, 0.1);
     const p = root.current!.position;
-    const follow = s.fresh ? 1 : 1 - Math.exp(-22 * dt);
+    const follow = s.fresh || Math.hypot(g.at.x - p.x, g.at.z - p.z) > 4 ? 1 : 1 - Math.exp(-22 * dt);
     s.fresh = false;
     const [ox, oz] = [p.x, p.z];
     p.x += (g.at.x - p.x) * follow;
     p.z += (g.at.z - p.z) * follow;
+    const y = plan().height(p.x, p.z) + (game.place === "campus" ? 0.08 : 0); // roads lie a little above the ground
+    p.y += (y - p.y) * (follow === 1 ? 1 : 1 - Math.exp(-16 * dt)); // soft, or stairs shake you
     root.current!.rotation.y = g.at.r;
 
     const gone = Math.hypot(p.x - ox, p.z - oz);
     s.sit = MathUtils.damp(s.sit, g.seat >= 0 ? 1 : 0, 9, dt);
     s.pace = MathUtils.damp(s.pace, g.seat >= 0 ? 0 : Math.min(1, gone / dt / 2.4), 12, dt);
-    s.stride += gone * 4.4;
+    s.run = MathUtils.damp(s.run, gone / dt > 4.6 ? 1 : 0, 6, dt);
+    s.stride += gone * (4.4 - s.run * 2);
 
     const l = limbs.current;
     const up = 1 - s.sit;
-    const swing = Math.sin(s.stride) * 0.62 * s.pace * up;
+    const swing = Math.sin(s.stride) * (0.62 + s.run * 0.35) * s.pace * up;
     const breath = Math.sin(clock.elapsedTime * 1.7 + g.look) * 0.5 + 0.5;
-    hips.current!.position.y = HIP - s.sit * 0.24 + Math.abs(Math.cos(s.stride)) * 0.035 * s.pace;
-    chest.current!.rotation.x = 0.07 * s.pace;
+    hips.current!.position.y = HIP - s.sit * 0.24 + Math.abs(Math.cos(s.stride)) * (0.035 + s.run * 0.05) * s.pace;
+    chest.current!.rotation.x = (0.07 + s.run * 0.16) * s.pace;
     chest.current!.rotation.y = -swing * 0.16;
     chest.current!.scale.y = 1 + breath * 0.012;
     l.legL!.rotation.x = -s.sit * 1.52 - swing;

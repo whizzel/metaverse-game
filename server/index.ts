@@ -4,15 +4,18 @@ import { createServer, type RequestListener } from "node:http";
 import { extname, join, normalize } from "node:path";
 import { WebSocketServer, type WebSocket } from "ws";
 import { read } from "../shared/protocol.ts";
-import { Cafe } from "./cafe.ts";
+import { PLANS, type PlaceName } from "../shared/plans.ts";
+import { Place } from "./place.ts";
 
 const PORT = Number(process.env.PORT ?? 5200);
 const ROOMS_MAX = 200;
-const cafes = new Map<string, Cafe>();
+const places = new Map<string, Place>();
 
-const roomOf = (url: URL) => {
-  const name = url.searchParams.get("room") ?? "cafe";
-  return /^[a-z0-9-]{1,24}$/.test(name) ? name : null;
+/** Every group has its own campus and its own café: "campus/main", "cafe/main"… */
+const placeOf = (url: URL) => {
+  const place = url.searchParams.get("place") ?? "campus";
+  const room = url.searchParams.get("room") ?? "main";
+  return Object.hasOwn(PLANS, place) && /^[a-z0-9-]{1,24}$/.test(room) ? { plan: PLANS[place as PlaceName], name: `${place}/${room}`, room } : null;
 };
 
 let page: RequestListener;
@@ -20,7 +23,7 @@ const http = createServer((req, res) => {
   const url = new URL(req.url ?? "/", "http://x");
   if (url.pathname !== "/count") return page(req, res);
   res.setHeader("content-type", "application/json");
-  res.end(JSON.stringify({ inside: cafes.get(roomOf(url) ?? "")?.guests.size ?? 0 }));
+  res.end(JSON.stringify({ inside: Object.keys(PLANS).reduce((n, p) => n + (places.get(`${p}/${placeOf(url)?.room}`)?.guests.size ?? 0), 0) }));
 });
 
 /* ---------- sockets ---------- */
@@ -31,26 +34,26 @@ const alive = new WeakSet<WebSocket>();
 http.on("upgrade", (req, socket, head) => {
   const url = new URL(req.url ?? "/", "http://x");
   if (url.pathname !== "/ws") return; // Vite's own reload socket in development
-  const room = roomOf(url);
-  if (!room || (!cafes.has(room) && cafes.size >= ROOMS_MAX)) return void socket.destroy();
+  const to = placeOf(url);
+  if (!to || (!places.has(to.name) && places.size >= ROOMS_MAX)) return void socket.destroy();
   wss.handleUpgrade(req, socket, head, (ws) => {
-    if (!cafes.has(room)) cafes.set(room, new Cafe());
-    const cafe = cafes.get(room)!;
+    if (!places.has(to.name)) places.set(to.name, new Place(to.plan));
+    const place = places.get(to.name)!;
     let id: string | null = null;
     alive.add(ws);
     ws.on("pong", () => alive.add(ws));
     ws.on("error", () => ws.terminate());
-    ws.on("close", () => id && cafe.leave(id));
+    ws.on("close", () => id && place.leave(id));
     ws.on("message", (raw) => {
       const m = read(String(raw));
       if (!m) return;
-      if (id) cafe.hear(id, m);
-      else if (m.t === "join") id = cafe.join(m, (out) => ws.readyState === ws.OPEN && ws.send(JSON.stringify(out)));
+      if (id) place.hear(id, m);
+      else if (m.t === "join") id = place.join(m, (out) => ws.readyState === ws.OPEN && ws.send(JSON.stringify(out)));
     });
   });
 });
 
-setInterval(() => cafes.forEach((c) => c.tick()), 1000 / 15);
+setInterval(() => places.forEach((p) => p.tick()), 1000 / 15);
 
 // Someone who closed the laptop never says goodbye. No answer to a ping in 10 seconds: they left.
 setInterval(() => {
@@ -63,11 +66,11 @@ setInterval(() => {
 // An empty room stays a while, so that a dropped guest finds the same place.
 const emptySince = new Map<string, number>();
 setInterval(() => {
-  for (const [name, cafe] of cafes) {
-    if (cafe.guests.size) emptySince.delete(name);
+  for (const [name, place] of places) {
+    if (place.guests.size) emptySince.delete(name);
     else if (!emptySince.has(name)) emptySince.set(name, Date.now());
     else if (Date.now() - emptySince.get(name)! > 60_000) {
-      cafes.delete(name);
+      places.delete(name);
       emptySince.delete(name);
     }
   }
@@ -99,4 +102,4 @@ http.on("error", (e: NodeJS.ErrnoException) => {
   console.error(e.code === "EADDRINUSE" ? `Port ${PORT} is busy. Try: PORT=${PORT + 1} npm run dev` : e);
   process.exit(1);
 });
-http.listen(PORT, () => console.log(`The café is open: http://localhost:${PORT}`));
+http.listen(PORT, () => console.log(`The campus is open: http://localhost:${PORT}`));

@@ -1,4 +1,5 @@
-import { CanvasTexture, RepeatWrapping, SRGBColorSpace } from "three";
+import { CanvasTexture, NoColorSpace, RepeatWrapping, SRGBColorSpace } from "three";
+import { dice } from "../shared/plan.ts";
 
 /** Everything printed or painted in the room is drawn here, so there are no picture files. */
 
@@ -18,11 +19,6 @@ function sheet(w: number, h: number, draw: (c: CanvasRenderingContext2D) => void
   t.colorSpace = SRGBColorSpace;
   t.anisotropy = 8;
   return t;
-}
-
-/** Always the same "random" numbers, so the floor looks the same on every visit. */
-function dice(seed: number) {
-  return () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
 }
 
 export const floor = () => {
@@ -183,4 +179,265 @@ export const softShadow = () =>
     g.addColorStop(1, "rgb(20 8 4 / 0)");
     c.fillStyle = g;
     c.fillRect(0, 0, 128, 128);
+  });
+
+/* ---------- outside ---------- */
+
+/** One bay of a building: a window on one floor. White walls, so every building can have its own colour. */
+export const facade = () => {
+  const t = sheet(256, 256, (c) => {
+    c.fillStyle = "#fff";
+    c.fillRect(0, 0, 256, 256);
+    c.fillStyle = "rgb(60 40 30 / .16)";
+    c.fillRect(0, 238, 256, 18); // floor line
+    c.fillRect(0, 0, 9, 256); // pillar
+    c.fillRect(247, 0, 9, 256);
+    c.fillStyle = "rgb(40 25 20 / .3)";
+    c.fillRect(44, 48, 168, 22); // shade under the ledge
+    c.fillStyle = "#f4f1ea";
+    c.fillRect(48, 62, 160, 122);
+    const glass = c.createLinearGradient(48, 62, 208, 184);
+    glass.addColorStop(0, "#31444e");
+    glass.addColorStop(0.55, "#5d7a86");
+    glass.addColorStop(1, "#2b3b44");
+    c.fillStyle = glass;
+    for (const x of [56, 107, 158]) c.fillRect(x, 70, 43, 106);
+    c.fillStyle = "#f4f1ea";
+    c.fillRect(48, 104, 160, 6);
+    c.fillStyle = "rgb(60 40 30 / .35)";
+    c.fillRect(40, 184, 176, 9); // sill
+    const rain = c.createLinearGradient(0, 193, 0, 238);
+    rain.addColorStop(0, "rgb(70 50 40 / .14)");
+    rain.addColorStop(1, "rgb(70 50 40 / 0)");
+    c.fillStyle = rain;
+    c.fillRect(48, 193, 160, 45);
+  });
+  t.wrapS = t.wrapT = RepeatWrapping;
+  return t;
+};
+
+/** Specks of grass and grit, multiplied over the ground so it isn't flat up close. */
+export const grit = () => {
+  const roll = dice(5);
+  const t = sheet(512, 512, (c) => {
+    c.fillStyle = "#e6e6e6";
+    c.fillRect(0, 0, 512, 512);
+    for (let i = 0; i < 9000; i++) {
+      c.fillStyle = `hsl(${40 + roll() * 60} 14% ${62 + roll() * 38}% / .55)`;
+      c.fillRect(roll() * 512, roll() * 512, 1 + roll() * 2, 2 + roll() * 5);
+    }
+  });
+  t.wrapS = t.wrapT = RepeatWrapping;
+  return t;
+};
+
+/** A picture and its cut-out shape, apart, so the edges don't go dark from far away. */
+function cutout(w: number, h: number, back: string, draw: (c: CanvasRenderingContext2D, ink: (color: string) => string) => void) {
+  const color = sheet(w, h, (c) => { c.fillStyle = back; c.fillRect(0, 0, w, h); draw(c, (v) => v); });
+  const shape = sheet(w, h, (c) => { c.fillStyle = "#000"; c.fillRect(0, 0, w, h); draw(c, () => "#fff"); });
+  shape.colorSpace = NoColorSpace;
+  return { color, shape };
+}
+/** A spray of small leaves on their twigs. */
+export const leafage = () =>
+  cutout(512, 512, "#a8b890", (c, ink) => {
+    const roll = dice(23);
+    for (let i = 0; i < 760; i++) {
+      const [a, d] = [roll() * 6.3, Math.sqrt(roll()) * 226];
+      c.save();
+      c.translate(256 + Math.cos(a) * d, 256 + Math.sin(a) * d);
+      c.rotate(a + (roll() - 0.5) * 2.2);
+      c.fillStyle = ink(`hsl(${72 + roll() * 30} ${22 + roll() * 18}% ${50 + roll() * 38}%)`);
+      c.beginPath();
+      c.ellipse(0, 0, 11 + roll() * 9, 5 + roll() * 4.5, 0, 0, 7);
+      c.fill();
+      c.restore();
+    }
+  });
+/** A palm leaf: narrow blades on both sides of a stalk. The stalk starts at the bottom. */
+export const frond = () =>
+  cutout(256, 512, "#b2be92", (c, ink) => {
+    const roll = dice(31);
+    c.lineCap = "round";
+    for (let i = 0; i < 46; i++)
+      for (const side of [-1, 1]) {
+        const y = 500 - i * 10.6;
+        const long = 118 * Math.sin(Math.min(1, 0.3 + (i / 46) * 1.5) * 1.57) * (i > 34 ? 1 - (i - 34) * 0.055 : 1);
+        c.strokeStyle = ink(`hsl(${74 + roll() * 22} ${24 + roll() * 14}% ${56 + roll() * 30}%)`);
+        c.lineWidth = 6.5;
+        c.beginPath();
+        c.moveTo(128, y);
+        c.quadraticCurveTo(128 + side * long * 0.6, y - 18, 128 + side * long, y - 26 - roll() * 10);
+        c.stroke();
+      }
+    c.strokeStyle = ink("#d8dcae");
+    c.lineWidth = 8;
+    c.beginPath();
+    c.moveTo(128, 512);
+    c.lineTo(128, 14);
+    c.stroke();
+  });
+export const bark = () => {
+  const roll = dice(37);
+  const t = sheet(128, 256, (c) => {
+    c.fillStyle = "#c9c4bc";
+    c.fillRect(0, 0, 128, 256);
+    for (let i = 0; i < 420; i++) {
+      c.fillStyle = `hsl(28 14% ${28 + roll() * 60}% / .3)`;
+      c.fillRect(roll() * 128, roll() * 256, 1 + roll() * 3, 8 + roll() * 34);
+    }
+  });
+  t.wrapS = t.wrapT = RepeatWrapping;
+  return t;
+};
+
+/**
+ * Everything the college blocks are made of, in one picture. From the top: a storey of plaster with rain marks,
+ * the mouldy edge of a slab, plain concrete, and two windows. Sideways it repeats every 8 metres.
+ */
+export const SKIN = { wall: [0.626, 0.999], edge: [0.51, 0.615], plain: [0.39, 0.485], windows: [[0.004, 0.246], [0.254, 0.496], [0.504, 0.746], [0.754, 0.996]], glass: [0.004, 0.365] };
+export const concrete = () => {
+  const roll = dice(53);
+  const t = sheet(2048, 1024, (c) => {
+    c.fillStyle = "#f3f1ec";
+    c.fillRect(0, 0, 2048, 1024);
+    const streak = (x: number, y: number, w: number, h: number, dark: number, hue = 45) => {
+      const g = c.createLinearGradient(0, y, 0, y + h);
+      g.addColorStop(0, `hsl(${hue} 5% 26% / ${dark})`);
+      g.addColorStop(1, `hsl(${hue} 5% 26% / 0)`);
+      c.fillStyle = g;
+      c.fillRect(x, y, w, h);
+    };
+    // plaster: blotches, water running down from the slab above, dust at the bottom
+    for (let i = 0; i < 260; i++) {
+      c.fillStyle = `hsl(${30 + roll() * 20} 14% ${roll() < 0.6 ? 42 : 96}% / ${0.025 + roll() * 0.05})`;
+      c.beginPath();
+      c.ellipse(roll() * 2048, roll() * 380, 20 + roll() * 110, 6 + roll() * 26, 0, 0, 7);
+      c.fill();
+    }
+    for (let i = 0; i < 300; i++) streak(roll() * 2048, 0, 2 + roll() * 16, 60 + roll() * 260, 0.04 + roll() * 0.11);
+    for (let i = 0; i < 26; i++) streak(roll() * 2048, 0, 20 + roll() * 70, 120 + roll() * 230, 0.09 + roll() * 0.1);
+    // slab edge: black mould that eats into the paint from above
+    c.fillStyle = "#e4e0d8";
+    c.fillRect(0, 386, 2048, 122);
+    for (let i = 0; i < 2600; i++) {
+      const y = 386 + roll() ** 2 * 122;
+      c.fillStyle = `hsl(${35 + roll() * 25} 10% ${12 + roll() * 22}% / ${0.35 + roll() * 0.4})`;
+      c.fillRect(roll() * 2048, y, 2 + roll() * 12, 2 + roll() * 9);
+    }
+    // plain concrete
+    c.fillStyle = "#f1eee8";
+    c.fillRect(0, 512, 2048, 128);
+    for (let i = 0; i < 900; i++) {
+      c.fillStyle = `hsl(34 12% ${roll() < 0.7 ? 38 : 98}% / ${0.03 + roll() * 0.09})`;
+      c.fillRect(roll() * 2048, 512 + roll() * 124, 3 + roll() * 40, 2 + roll() * 12);
+    }
+    // windows: a brown steel frame, bars, dark glass, sometimes a curtain
+    for (let k = 0; k < 4; k++) {
+      const x = k * 512;
+      c.fillStyle = "#cfc5b2";
+      c.fillRect(x, 640, 512, 384);
+      const glass = c.createLinearGradient(x, 650, x + 460, 1010);
+      glass.addColorStop(0, "#2b3233");
+      glass.addColorStop(0.5, k % 2 ? "#4c5653" : "#1d2325");
+      glass.addColorStop(1, "#14191b");
+      c.fillStyle = glass;
+      c.fillRect(x + 18, 656, 476, 352);
+      if (k % 2) for (let i = 0; i < 26; i++) {
+        c.fillStyle = `hsl(40 14% ${46 + (i % 3) * 9}% / .55)`;
+        c.fillRect(x + 24 + i * 9 + (k > 1 ? 230 : 0), 660, 9, 344);
+      }
+      c.fillStyle = "#17191a";
+      for (let i = 1; i < 6; i++) c.fillRect(x + 18, 656 + i * 59, 476, 4);
+      c.fillStyle = "#94785a";
+      for (const [a, b, w, h] of [[10, 648, 492, 14], [10, 1000, 492, 14], [10, 648, 14, 366], [488, 648, 14, 366], [246, 648, 20, 366], [128, 648, 8, 366], [372, 648, 8, 366]]) c.fillRect(x + a, b, w, h);
+    }
+  });
+  t.wrapS = RepeatWrapping;
+  return t;
+};
+/** Loose gravel and tar, multiplied over roads and the parking. */
+export const gravel = () => {
+  const roll = dice(61);
+  const t = sheet(512, 512, (c) => {
+    c.fillStyle = "#d9d9d9";
+    c.fillRect(0, 0, 512, 512);
+    // worn patches without an edge
+    for (let i = 0; i < 16; i++) {
+      const [x, y, r] = [90 + roll() * 332, 90 + roll() * 332, 40 + roll() * 50];
+      const g = c.createRadialGradient(x, y, 0, x, y, r);
+      const l = roll() < 0.5 ? 50 : 98;
+      g.addColorStop(0, `hsl(30 8% ${l}% / .13)`);
+      g.addColorStop(1, `hsl(30 8% ${l}% / 0)`);
+      c.fillStyle = g;
+      c.fillRect(x - r, y - r, r * 2, r * 2);
+    }
+    for (let i = 0; i < 12000; i++) {
+      c.fillStyle = `hsl(32 7% ${50 + roll() * 50}% / .4)`;
+      c.fillRect(roll() * 512, roll() * 512, 1 + roll(), 1 + roll());
+    }
+  });
+  t.wrapS = t.wrapT = RepeatWrapping;
+  return t;
+};
+
+const BLUE = "#1f3f86";
+const board = (w: number, h: number, back: string, draw: (c: CanvasRenderingContext2D) => void) =>
+  sheet(w, h, (c) => {
+    c.fillStyle = back;
+    c.fillRect(0, 0, w, h);
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    draw(c);
+  });
+export const nameBoard = (name: string, back?: string, side = false) =>
+  board(side ? 648 : 2048, 256, back ?? "#d5dadd", (c) => {
+    c.fillStyle = back ? "#fff" : BLUE;
+    c.font = `800 ${side ? 84 : 136}px ${TEXT}`;
+    const words = name.split(" ");
+    if (side) [words.slice(0, 3), words.slice(3)].forEach((l, i) => c.fillText(l.join(" "), 324, 80 + i * 100, 600));
+    else c.fillText(name, 1024, 134, 1940);
+  });
+export const boards = (code: string, depts: string[]) =>
+  board(240 + 864 * depts.length, 192, "#c3cacc", (c) => {
+    c.fillStyle = "#14234f";
+    c.fillRect(0, 0, 210, 192);
+    c.fillStyle = "#fff";
+    c.font = `800 92px ${TEXT}`;
+    c.fillText(code, 105, 100);
+    c.fillStyle = "#14234f";
+    depts.forEach((dept, i) => {
+      const x = 657 + i * 864;
+      if (i) c.fillRect(x - 436, 0, 6, 192);
+      c.font = `750 46px ${TEXT}`;
+      c.fillText("DEPARTMENT OF", x, 62);
+      c.font = `750 56px ${TEXT}`;
+      c.fillText(dept.toUpperCase(), x, 130, 820);
+    });
+  });
+/** The big folding doors of the stage, with the name above them. */
+export const stageDoor = () =>
+  board(1440, 640, "#b4b8bd", (c) => {
+    c.fillStyle = "#c0282a";
+    c.font = `750 34px ${TEXT}`;
+    c.fillText("SINHGAD TECHNICAL EDUCATION SOCIETY'S", 720, 40);
+    c.font = `850 78px ${TEXT}`;
+    c.fillText("SINHGAD CULTURAL CENTER", 720, 104);
+    c.fillStyle = "#c5c8cc";
+    c.fillRect(40, 170, 1360, 470);
+    c.strokeStyle = "#33373b";
+    c.lineWidth = 5;
+    for (let i = 0; i <= 10; i++) c.strokeRect(40 + i * 136, 170, 0.1, 470);
+    for (let i = 0; i <= 4; i++) c.strokeRect(40, 170 + i * 117, 1360, 0.1);
+    c.lineWidth = 12;
+    c.strokeRect(40, 170, 1360, 480);
+    c.strokeRect(720, 170, 0.1, 470);
+  });
+export const gateBoard = () =>
+  board(2048, 242, "#efece4", (c) => {
+    c.fillStyle = BLUE;
+    c.font = `800 128px ${TEXT}`;
+    c.fillText("SINHGAD INSTITUTES", 1024, 92);
+    c.font = `700 56px ${TEXT}`;
+    c.fillText("VADGAON CAMPUS", 1024, 198);
   });
