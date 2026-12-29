@@ -2,7 +2,7 @@ import { Html } from "@react-three/drei";
 import { type ThreeEvent, useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
 import { BackSide, BoxGeometry, BufferGeometry, Color, ConeGeometry, CylinderGeometry, type DirectionalLight, DoubleSide, ExtrudeGeometry, Float32BufferAttribute, IcosahedronGeometry, PlaneGeometry, ShaderMaterial, Shape, ShapeUtils, Vector2 } from "three";
-import { BANK, baseOf, BLOCK_H, BUILDINGS, type Building, CRICKET, doorway, edgeNear, FIELDS, FLOOR_H, GATE, GATE_PARTS, GROUND, height, inBounds, land, porch, ROADS, roofOf, STEPS, worked } from "../shared/campus.ts";
+import { BANK, baseOf, BLOCK_H, BUILDINGS, type Building, CRICKET, doorway, edgeNear, FIELDS, FLOOR_H, GATE, GATE_PARTS, GROUND, height, HOSTEL, inBounds, land, porch, ROADS, roofOf, STEPS, worked } from "../shared/campus.ts";
 import type { Spot } from "../shared/plan.ts";
 import { type Guest, game, plan, useGame } from "./game.ts";
 import { join, Many, type Part, type Place } from "./furniture.tsx";
@@ -10,6 +10,7 @@ import { boards, concrete, facade, gateBoard, gravel, grit, nameBoard, SKIN, sta
 import { Bank, Gate, Marathi, Mart } from "./fronts.tsx";
 import { Avenue } from "./avenue.tsx";
 import { Cars } from "./cars.tsx";
+import { Hostel } from "./hostel.tsx";
 import { South } from "./south.tsx";
 import { North } from "./north.tsx";
 import { Parking } from "./parking.tsx";
@@ -383,6 +384,7 @@ function blocks() {
   const plain = new Pile(); // roofs, ledges, plinths
   const photo = new Pile();
   for (const b of BUILDINGS) {
+    if (b.id === HOSTEL.id) continue;
     const tint = new Color(b.college ? "#efdcb8" : OWN[b.id] ?? PAINT[b.id % PAINT.length]);
     const trim = b.college ? new Color("#a4472f") : tint.clone().multiplyScalar(0.72);
     const roof = new Color("#b9ada0");
@@ -427,7 +429,7 @@ function blocks() {
 }
 
 const tank = join([[new CylinderGeometry(0.75, 0.8, 1.5, 18), 0, 0.95, 0], [new CylinderGeometry(0.3, 0.7, 0.25, 18), 0, 1.82, 0], [new CylinderGeometry(0.9, 0.9, 0.2, 12), 0, 0.1, 0]]);
-const tanks: Place[] = BUILDINGS.filter((b) => b.id % 4 && b.floors > 1).map((b) => {
+const tanks: Place[] = BUILDINGS.filter((b) => b.id % 4 && b.floors > 1 && b.id !== HOSTEL.id).map((b) => {
   const [x, z] = b.p[b.id % b.p.length];
   const k = Math.min(0.6, 2.2 / Math.hypot(b.mid.x - x, b.mid.z - z)); // just inside a corner
   return { x: x + (b.mid.x - x) * k, z: z + (b.mid.z - z) * k, y: roofOf(b) };
@@ -478,6 +480,7 @@ export function Campus({ onWalk }: { onWalk: (e: ThreeEvent<MouseEvent>) => void
       <North stones={stones} />
       <South stones={stones} bay={bay} />
       <Cars />
+      <Hostel bay={bay} />
       <Wicket />
       <MainGate />
       <Boards />

@@ -509,3 +509,22 @@ export const masonry = () => {
   t.wrapS = t.wrapT = RepeatWrapping;
   return t;
 };
+/** Grey flagstones, all sizes, with a few painted lines of a court. */
+export const flagstones = (w: number, d: number) => {
+  const roll = dice(173);
+  const k = 56;
+  return sheet(w * k, d * k, (c) => {
+    c.fillStyle = "#6f6a60";
+    c.fillRect(0, 0, w * k, d * k);
+    for (let y = 0; y < d * k; y += 34) for (let x = -roll() * 40; x < w * k; ) {
+      const long = 34 + roll() * 46;
+      c.fillStyle = `hsl(${36 + roll() * 14} ${6 + roll() * 6}% ${50 + roll() * 15}%)`;
+      c.fillRect(x + 1.5, y + 1.5, long - 3, 31);
+      x += long;
+    }
+    const line = (color: string, x: number, y: number, a: number, b: number) => { c.strokeStyle = color; c.lineWidth = 5; c.strokeRect(x * k, y * k, a * k, b * k); };
+    line("#7d9ba0", 1.6, 2.4, w - 3.2, d - 4.8);
+    line("#7d9ba0", 2.3, 2.4, w - 4.6, d - 4.8);
+    line("#a0574c", 2.3, d / 2 - 2, w - 4.6, 4);
+  });
+};

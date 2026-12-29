@@ -68,6 +68,11 @@ export const SUNSET = { x: 109.5, z: -309.5, r: -0.8 };
 /** Courts between the white blocks and the cliff, north of the cricket ground. */
 export const COURTS = [{ x: 0, z: -379, w: 15, d: 28 }, { x: 17, z: -379, w: 15, d: 28 }];
 export const POOL = { x: 226, z: -353, w: 11, d: 27, round: { x: 211.5, z: -346, r: 5 } };
+/**
+ * A block of the boys hostel: four wings around a courtyard that you can walk into. x, z is the middle of its front, on the road.
+ * ponytail: a link gave only how far east it is. This is the one block there that is big enough for a courtyard, so it is a guess.
+ */
+export const HOSTEL = { id: 1526029180, x: -62.35, z: 132.5, r: 2.9, w: 24.2, d: 32.4, wing: 6.2, way: { x: 2, w: 3.4 }, floors: 4 };
 /** The canteen behind Kashibai Navale, above a stone wall along the road. */
 export const CANTEEN = { x: 183, z: 118.6, w: 22, d: 5 };
 /** The round stairwell next to it. */
@@ -134,6 +139,7 @@ const FLATS = ([
   { p: rect(-74, -396, 27, -362), y: 32.5, skirt: 9 },
   { p: FIELDS.find((f) => f.id === 1160822415)!.p, y: 57, skirt: 8 },
   { p: rect(205, -368, 234, -339), y: 60.8, skirt: 3 },
+  { p: BUILDINGS.find((b) => b.id === HOSTEL.id)!.p, y: 44.05, skirt: 5 },
   // the road behind Kashibai Navale, then the college itself on its terrace, then the parking in front
   { p: rect(152, 123.5, 248, 139), y: 55.3, skirt: 30, tilt: 0.034 },
   { p: rect(152, 79, 230, 121.5), y: 57.4, skirt: 6, tilt: 0.02 },
@@ -301,6 +307,7 @@ const key = (x: number, z: number) => Math.floor(x / CELL) * 4096 + Math.floor(z
 const grid = new Map<number, { b: Building[]; t: Spot[] }>();
 const cell = (k: number) => grid.get(k) ?? (grid.set(k, { b: [], t: [] }), grid.get(k)!);
 for (const b of BUILDINGS) {
+  if (b.id === HOSTEL.id) continue; // its wings follow below, with a way in
   const [xs, zs] = [b.p.map((q) => q[0]), b.p.map((q) => q[1])];
   for (let x = Math.min(...xs) - CELL; x < Math.max(...xs) + CELL * 2; x += CELL) for (let z = Math.min(...zs) - CELL; z < Math.max(...zs) + CELL * 2; z += CELL) cell(key(x, z)).b.push(b);
 }
@@ -325,7 +332,7 @@ export function doorway({ p, block }: Building) {
 }
 /** Pillars of a porch, or the front of the stage, measured from the door. */
 export const porch = ({ style, out }: Block) => (style === "ledge" ? [-4.4, -1.8, 1.8, 4.4].map((x) => [x, out - 0.35, 0.5, 0.5]) : style === "hall" ? [[0, 0.6, 18, 1.2]] : []);
-function solid(from: Spot, r: number, parts: number[][], low = false) {
+function solid(from: Spot, r: number, parts: number[][], low = false, of?: Building) {
   const [s, c] = [Math.sin(r), Math.cos(r)];
   for (const [x, z, w, d] of parts) {
     const p = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]): P => {
@@ -333,7 +340,7 @@ function solid(from: Spot, r: number, parts: number[][], low = false) {
       return [from.x + lx * c + lz * s, from.z - lx * s + lz * c];
     });
     const [mid, reach] = [middle(p), Math.hypot(w, d) / 2 + CELL];
-    const b: Building = { id: 0, p, area: 0, floors: 1, college: false, mid, low };
+    const b: Building = { id: of?.id ?? 0, p, area: 0, floors: of?.floors ?? 1, college: false, mid, low };
     for (let i = Math.floor((mid.x - reach) / CELL); i <= (mid.x + reach) / CELL; i++) for (let j = Math.floor((mid.z - reach) / CELL); j <= (mid.z + reach) / CELL; j++) cell(i * 4096 + j).b.push(b);
   }
 }
@@ -432,6 +439,15 @@ solid(TEMPLE, TEMPLE.r, Object.values(TEMPLE_PARTS));
 solid(SUNSET, SUNSET.r, [[0, 0, 11, 0.25]], true);
 solid(POOL, 0, [[0, 0, POOL.w, POOL.d]], true);
 solid(POOL.round, 0, [[0, 0, 8.4, 8.4]], true);
+{
+  const { w, d, wing, way } = HOSTEL;
+  const [left, right] = [way.x - way.w / 2 + w / 2, w / 2 - way.x - way.w / 2];
+  solid(HOSTEL, HOSTEL.r, [
+    [-w / 2 + left / 2, -wing / 2, left, wing], [w / 2 - right / 2, -wing / 2, right, wing], [0, wing / 2 - d, w, wing],
+    ...[-1, 1].map((s) => [(s * (w - wing)) / 2, -d / 2, wing, d]),
+  ], false, BUILDINGS.find((b) => b.id === HOSTEL.id));
+  solid(HOSTEL, HOSTEL.r, [[5.4, 2.9, 1.3, 0.8], [9.2, 2.9, 6, 0.4], [-2.1, 3, 1.9, 0.2], [-0.9, 2.2, 0.8, 1.7]], true); // the pillar, the wall and the gate
+}
 solid(CANTEEN, 0, [[0, 0, CANTEEN.w, CANTEEN.d]]);
 solid(STAIR, 0, [[0, 0, 4.4, 4.4]]);
 solid(TERRACE_WALL, 0, [[0, 0, TERRACE_WALL.w, TERRACE_WALL.d]], true);
@@ -712,6 +728,8 @@ const LANDMARKS: Landmark[] = [
   { name: "Parking", at: { x: 130, z: -215 }, x: 144, z: -212, r: -2.1 },
   { name: "Hanuman Temple", at: TEMPLE, x: 98.5, z: -394.5, r: Math.PI / 2 },
   { name: "Sunset Point", at: SUNSET, x: 112, z: -312.2, r: SUNSET.r },
+  { name: "Boys Hostel, A Block", at: { x: HOSTEL.x, z: HOSTEL.z }, x: -62.7, z: 125.7, r: HOSTEL.r + Math.PI },
+  { name: "A Block Courtyard", at: { x: -66.2, z: 148.2 }, x: -67.2, z: 143.8, r: HOSTEL.r + Math.PI },
   { name: "Canteen", at: { x: CANTEEN.x, z: CANTEEN.z + 3 }, x: 168, z: 127, r: 2 },
   { name: "College Parking", at: { x: 199, z: 40 }, x: 196, z: 70, r: Math.PI },
   { name: "Second Ground", at: { x: 151, z: -390 }, x: 150, z: -366, r: Math.PI },

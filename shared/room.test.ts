@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { AVENUE, BANK, buildingAt, BUILDINGS, campus, CRICKET, CURB, ENTRIES, GATE, height, inBounds, land, PARKING, ROADS, roofOf, STEPS, TREES } from "./campus.ts";
+import { AVENUE, BANK, buildingAt, BUILDINGS, campus, CRICKET, CURB, ENTRIES, GATE, height, HOSTEL, inBounds, land, PARKING, ROADS, roofOf, STEPS, TREES } from "./campus.ts";
 import { sees } from "../src/sight.ts";
 import { cafe, clear, DOOR, free, route, SEATS, step } from "./room.ts";
 
@@ -143,4 +143,12 @@ test("the parking of Kashibai Navale is flat, and five steps lead up to its porc
   const { door, raise } = BUILDINGS.find((b) => b.id === 359998115)!.block!;
   assert.ok(Math.abs(height(door.x, door.z - 2) - land(door.x, door.z - 6) - raise!) < 0.4);
   assert.ok(campus.clear({ x: 196, z: 70 }, { x: door.x, z: door.z - 2 }));
+});
+
+test("you can walk into the courtyard of the hostel, but not through its walls", () => {
+  const { x, z, r, way, d } = HOSTEL;
+  const at = (a: number, out: number) => ({ x: x + Math.cos(r) * a + Math.sin(r) * out, z: z - Math.sin(r) * a + Math.cos(r) * out });
+  assert.ok(campus.clear(at(way.x, 4), at(way.x, -d / 2)));
+  assert.ok(!campus.clear(at(-5, 4), at(-5, -d / 2)));
+  assert.ok(!campus.clear(at(0, -d / 2), at(0, -d - 3)));
 });
