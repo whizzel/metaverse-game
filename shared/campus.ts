@@ -87,7 +87,8 @@ export const BUILDINGS: Building[] = data.buildings.map((b) => {
 
 const { x0, z0, step: S, nx, nz, h } = GROUND;
 const spline = (t: number) => [(1 - t) ** 3 / 6, (3 * t ** 3 - 6 * t * t + 4) / 6, (-3 * t ** 3 + 3 * t * t + 3 * t + 1) / 6, t ** 3 / 6];
-export function height(x: number, z: number) {
+/** The bare hill, without the steps built on it. */
+export function land(x: number, z: number) {
   const fx = Math.max(0, Math.min(nx - 1.001, (x - x0) / S));
   const fz = Math.max(0, Math.min(nz - 1.001, (z - z0) / S));
   const [ix, iz] = [Math.floor(fx), Math.floor(fz)];
@@ -98,6 +99,34 @@ export function height(x: number, z: number) {
     for (let i = 0; i < 4; i++) y += wx[i] * wz[j] * h[row + Math.max(0, Math.min(nx - 1, ix + i - 1))];
   }
   return y;
+}
+
+/* ---------- steps ---------- */
+
+/** Steps going up from the middle of the lowest one, in the direction of `r`. */
+export type Steps = Spot & { name: string; r: number; width: number; tread: number; levels: number[]; walls: boolean };
+function flight(name: string, x: number, z: number, r: number, width: number, tread: number, count: number, walls: boolean): Steps {
+  const [s, c] = [Math.sin(r), Math.cos(r)];
+  let y = -Infinity;
+  // every step lies just above the hill under it, and never below the one before
+  const levels = Array.from({ length: count }, (_, i) => {
+    for (let a = 0; a <= 2; a++) for (let b = -4; b <= 4; b++) y = Math.max(y, land(x + s * tread * (i + a / 2) + (c * width * b) / 8, z + c * tread * (i + a / 2) - (s * width * b) / 8) + 0.1);
+    return y;
+  });
+  return { name, x, z, r, width, tread, levels, walls };
+}
+// ponytail: both places are worked out from photos and the slope, nobody has confirmed them yet
+export const STEPS = [
+  flight("Coloured Steps", 171, -247, Math.PI / 2, 4.4, 0.62, 40, true),
+  flight("Stone Steps", 207.6, -161, Math.atan2(11.9, 3.2), 18, 1.5, 11, false),
+];
+export function height(x: number, z: number) {
+  for (const f of STEPS) {
+    const [dx, dz, s, c] = [x - f.x, z - f.z, Math.sin(f.r), Math.cos(f.r)];
+    const i = Math.floor((dx * s + dz * c) / f.tread);
+    if (i >= 0 && i < f.levels.length && Math.abs(dx * c - dz * s) <= f.width / 2) return f.levels[i];
+  }
+  return land(x, z);
 }
 
 /* ---------- what is where ---------- */
@@ -142,6 +171,10 @@ function solid(from: Spot, r: number, parts: number[][]) {
   }
 }
 solid(GATE, GATE.r, Object.values(GATE_PARTS).flat());
+for (const f of STEPS) if (f.walls) {
+  const long = f.tread * f.levels.length;
+  solid(f, f.r, [-1, 1].flatMap((s) => [[s * (f.width / 2 + 0.17), long / 2, 0.34, long], [s * 4.1, -0.9, 2.2, 2.2]]));
+}
 for (const b of BUILDINGS) if (b.block) solid(b.block.door, doorway(b).r, porch(b.block));
 const around = (x: number, z: number) => grid.get(key(x, z));
 /** A building at this spot, or a wall within `gap`. */
@@ -158,6 +191,11 @@ export const TREES: (Spot & { s: number; kind: number })[] = (() => {
     if (around(x, z)?.b.some((b) => inside(b.p, x, z) || nearest(b.p, x, z).d < 3.4)) return;
     if (NAMES.some(([, , b]) => b.from && Math.hypot(b.from.x - x, b.from.z - z) < 12)) return;
     if (ROADS.some((r) => nearest(r.p, x, z, false).d < r.w / 2 + 1.6)) return;
+    if (STEPS.some((f) => {
+      const [dx, dz, s, c] = [x - f.x, z - f.z, Math.sin(f.r), Math.cos(f.r)];
+      const up = dx * s + dz * c;
+      return up > -10 && up < f.tread * f.levels.length + 2 && Math.abs(dx * c - dz * s) < f.width / 2 + 2.5;
+    })) return;
     // keep the doors and the gate in sight
     if (Math.hypot(GATE.x - x, GATE.z - z) < 15 || NAMES.some(([, , b]) => Math.hypot(b.door.x - x, b.door.z - z) < (b.code?.[0] === "D" ? 25 : 17))) return;
     if (out.some((t) => Math.hypot(t.x - x, t.z - z) < gap)) return;
@@ -229,7 +267,24 @@ const open = (c: number) => (known[c] ||= free((c % COLS) + x0 + 0.5, Math.floor
 const at = (c: number): Spot => ({ x: (c % COLS) + x0 + 0.5, z: Math.floor(c / COLS) + z0 + 0.5 });
 const AROUND = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]].map(([dx, dz]) => ({ by: dx + dz * COLS, cost: Math.hypot(dx, dz), dx, dz }));
 
+/** The open square closest to a spot you can't stand on, like the inside of a building. */
+function beside(to: Spot): Spot {
+  let best = { ...to, d: Infinity };
+  for (let ring = 1; ring < 60 && ring - 1 < best.d; ring++)
+    for (let i = -ring; i <= ring; i++)
+      for (const [dx, dz] of [[i, -ring], [i, ring], [-ring, i], [ring, i]]) {
+        const [cx, cz] = [Math.floor(to.x + dx - x0), Math.floor(to.z + dz - z0)];
+        if (cx < 0 || cz < 0 || cx >= COLS || cz >= ROWS || !open(cz * COLS + cx)) continue;
+        const s = at(cz * COLS + cx);
+        const d = Math.hypot(s.x - to.x, s.z - to.z);
+        if (d < best.d) best = { ...s, d };
+      }
+  return { x: best.x, z: best.z };
+}
+
 function route(from: Spot, to: Spot): Spot[] {
+  // Without this a click on a building searches half the campus for a way in.
+  if (!free(to.x, to.z)) to = beside(to);
   if (free(to.x, to.z) && clear(from, to)) return [to];
   const first = Math.floor(from.z - z0) * COLS + Math.floor(from.x - x0);
   const gap = (c: number) => Math.hypot(at(c).x - to.x, at(c).z - to.z);
@@ -343,6 +398,10 @@ const LANDMARKS: Landmark[] = [
   }),
   { ...landmark("Cricket Ground", CRICKET.mid), x: CRICKET.mid.x, z: CRICKET.mid.z + 16, r: Math.PI },
   landmark("Polyhub Foodcourt", food.mid, "cafe"),
+  ...STEPS.map((f) => {
+    const back = f.walls ? 5.5 : 1;
+    return { name: f.name, at: { x: f.x + Math.sin(f.r) * 6, z: f.z + Math.cos(f.r) * 6 }, x: f.x - Math.sin(f.r) * back, z: f.z - Math.cos(f.r) * back, r: f.r };
+  }),
   { name: "Main Gate", at: GATE, x: GATE.x - Math.sin(GATE.r) * 11, z: GATE.z - Math.cos(GATE.r) * 11, r: GATE.r },
 ];
 

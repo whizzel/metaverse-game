@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { BUILDINGS, buildingAt, campus, GATE, TREES } from "./campus.ts";
+import { BUILDINGS, buildingAt, campus, GATE, height, land, STEPS, TREES } from "./campus.ts";
 import { cafe, clear, DOOR, free, route, SEATS, step } from "./room.ts";
 
 const SPEED = cafe.walk;
@@ -66,4 +66,28 @@ test("you arrive on free ground at every place, with a way to the next one", () 
     const end = campus.route(l, next).at(-1)!;
     assert.ok(Math.hypot(end.x - next.x, end.z - next.z) < 1.5, `${l.name} to ${next.name}`);
   });
+});
+
+test("the steps go up one at a time, over the hill, and you can climb them", () => {
+  for (const f of STEPS) {
+    const at = (i: number) => ({ x: f.x + Math.sin(f.r) * f.tread * i, z: f.z + Math.cos(f.r) * f.tread * i });
+    f.levels.forEach((y, i) => {
+      if (i) assert.ok(y >= f.levels[i - 1] && y - f.levels[i - 1] < 0.5, `${f.name}, step ${i}: ${y - f.levels[i - 1]}`);
+      const { x, z } = at(i + 0.5);
+      assert.equal(height(x, z), y);
+      assert.ok(y > land(x, z));
+    });
+    assert.ok(campus.clear(at(-2), at(f.levels.length + 1)), f.name);
+  }
+});
+
+test("clicking on a building takes you to its wall, without a hitch", () => {
+  for (const b of BUILDINGS.filter((b) => b.block)) {
+    const from = campus.landmarks.find((l) => l.at === b.mid)!;
+    campus.route(from, b.mid); // the first time also checks the squares
+    const t = performance.now();
+    const end = campus.route(from, b.mid).at(-1)!;
+    assert.ok(performance.now() - t < 60, `${from.name}: ${performance.now() - t} ms`);
+    assert.ok(campus.free(end.x, end.z) && Math.hypot(end.x - b.mid.x, end.z - b.mid.z) < 45, from.name);
+  }
 });
