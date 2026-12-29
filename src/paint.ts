@@ -415,24 +415,101 @@ export const boards = (code: string, depts: string[]) =>
       c.fillText(dept.toUpperCase(), x, 130, 820);
     });
   });
-/** The big folding doors of the stage, with the name above them. */
-export const stageDoor = () =>
-  board(1440, 640, "#b4b8bd", (c) => {
-    c.fillStyle = "#c0282a";
-    c.font = `750 34px ${TEXT}`;
-    c.fillText("SINHGAD TECHNICAL EDUCATION SOCIETY'S", 720, 40);
-    c.font = `850 78px ${TEXT}`;
-    c.fillText("SINHGAD CULTURAL CENTER", 720, 104);
-    c.fillStyle = "#c5c8cc";
-    c.fillRect(40, 170, 1360, 470);
-    c.strokeStyle = "#33373b";
-    c.lineWidth = 5;
-    for (let i = 0; i <= 10; i++) c.strokeRect(40 + i * 136, 170, 0.1, 470);
-    for (let i = 0; i <= 4; i++) c.strokeRect(40, 170 + i * 117, 1360, 0.1);
-    c.lineWidth = 12;
-    c.strokeRect(40, 170, 1360, 480);
-    c.strokeRect(720, 170, 0.1, 470);
+/** Signage band directly below the arched fascia of the Cultural Center. */
+export const stageSign = () =>
+  board(1840, 180, "#b1b6bb", (c) => {
+    const roll = dice(211);
+    for (let i = 0; i < 12; i++) {
+      c.fillStyle = `rgb(70 76 82 / ${0.08 + roll() * 0.08})`;
+      c.fillRect(i * 154, 0, 2, 180);
+    }
+    c.fillStyle = "#9d2624";
+    c.font = `800 32px ${TEXT}`;
+    c.fillText("SINHGAD TECHNICAL EDUCATION SOCIETY'S", 920, 48);
+    c.fillStyle = "#b82022";
+    c.font = `900 84px ${TEXT}`;
+    c.fillText("SINHGAD CULTURAL CENTER", 920, 118);
   });
+/** Arched aluminum fascia cladding with crisp vertical panel joints. */
+export const stageFascia = () =>
+  board(1960, 200, "#bfc4c9", (c) => {
+    const roll = dice(223);
+    const g = c.createLinearGradient(0, 0, 0, 200);
+    g.addColorStop(0, "rgb(255 255 255 / .12)");
+    g.addColorStop(1, "rgb(30 34 38 / .12)");
+    c.fillStyle = g;
+    c.fillRect(0, 0, 1960, 200);
+    for (let x = 0; x < 1960; x += 140) {
+      c.fillStyle = `rgb(255 255 255 / ${roll() * 0.05})`;
+      c.fillRect(x, 0, 140, 200);
+      c.fillStyle = "rgb(52 56 62 / .28)";
+      c.fillRect(x, 0, 2, 200);
+    }
+  });
+/** The recessed folding shutter grid of the Cultural Center: 10 columns by 5 rows with scattered posters. */
+export const stageDoor = () =>
+  board(1440, 482, "#aeb4b9", (c) => {
+    const roll = dice(227);
+    const rows = [0, 102, 204, 306, 406, 482];
+    for (let r = 0; r < 5; r++) for (let col = 0; col < 10; col++) {
+      const [x, y, w, h] = [col * 144, rows[r], 144, rows[r + 1] - rows[r]];
+      const shade = 178 + Math.round((roll() - 0.5) * 14) - r * 3;
+      c.fillStyle = `rgb(${shade - 2} ${shade} ${shade + 4})`;
+      c.fillRect(x, y, w, h);
+    }
+    const grime = c.createLinearGradient(0, 320, 0, 482);
+    grime.addColorStop(0, "rgb(55 52 46 / 0)");
+    grime.addColorStop(1, "rgb(55 52 46 / .2)");
+    c.fillStyle = grime;
+    c.fillRect(0, 320, 1440, 162);
+    // faint notice sheets along the lower rows (abstract blocks only, no photos or personal details)
+    const papers = ["#ece9e1", "#e5dfd0", "#dfe5eb", "#f0e8da", "#d8ded6", "#ead8d2"];
+    for (let i = 0; i < 24; i++) {
+      const px = 28 + roll() * 1350;
+      const py = 270 + roll() * 172;
+      const pw = 16 + roll() * 28;
+      const ph = pw * (1.15 + roll() * 0.4);
+      c.fillStyle = papers[i % papers.length];
+      c.fillRect(px, py, pw, ph);
+      c.fillStyle = "rgb(60 66 78 / .3)";
+      c.fillRect(px + 3, py + 4, pw - 6, 4);
+      for (let ly = py + 11; ly < py + ph - 5; ly += 5) c.fillRect(px + 3, ly, (pw - 6) * (0.55 + roll() * 0.4), 2);
+    }
+    c.fillStyle = "#2b2f34";
+    for (let col = 0; col <= 10; col++) c.fillRect(col * 144 - (col === 5 ? 4 : 2), 0, col === 5 ? 8 : 4, 482);
+    for (const y of rows) c.fillRect(0, y - 2, 1440, 4);
+    c.strokeStyle = "#1f2327";
+    c.lineWidth = 10;
+    c.strokeRect(5, 5, 1430, 472);
+  });
+/** Large weathered sandstone/concrete paving slabs for the Cultural Center amphitheatre plaza. */
+export const plazaSlabs = () => {
+  const roll = dice(233);
+  const t = sheet(512, 512, (c) => {
+    c.fillStyle = "#625c4e";
+    c.fillRect(0, 0, 512, 512);
+    const s = 128;
+    for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) {
+      const l = (roll() - 0.5) * 9;
+      c.fillStyle = `hsl(${38 + (roll() - 0.5) * 10} ${14 + roll() * 8}% ${68 + l}%)`;
+      c.fillRect(x * s + 3, y * s + 3, s - 6, s - 6);
+      for (let i = 0; i < 40; i++) {
+        c.fillStyle = `hsl(${34 + roll() * 20} ${10 + roll() * 14}% ${roll() < 0.5 ? 36 : 84}% / ${0.06 + roll() * 0.1})`;
+        c.beginPath();
+        c.ellipse(x * s + 6 + roll() * (s - 12), y * s + 6 + roll() * (s - 12), 4 + roll() * 18, 2 + roll() * 10, roll() * 3, 0, 7);
+        c.fill();
+      }
+      // slight mossy wear near joints
+      for (let i = 0; i < 12; i++) {
+        c.fillStyle = `hsl(${70 + roll() * 25} 18% 30% / ${0.08 + roll() * 0.14})`;
+        const edge = i % 4;
+        c.fillRect(edge < 2 ? x * s + 2 + roll() * (s - 10) : edge === 2 ? x * s + 2 : (x + 1) * s - 9, edge >= 2 ? y * s + 2 + roll() * (s - 10) : edge === 0 ? y * s + 2 : (y + 1) * s - 9, 7, 7);
+      }
+    }
+  });
+  t.wrapS = t.wrapT = RepeatWrapping;
+  return t;
+};
 export const gateBoard = () =>
   board(2048, 242, "#efece4", (c) => {
     c.fillStyle = BLUE;

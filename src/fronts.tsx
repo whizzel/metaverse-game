@@ -1,6 +1,7 @@
 import { useMemo } from "react";
-import { BoxGeometry, type CanvasTexture, CylinderGeometry, DoubleSide, TorusGeometry } from "three";
-import { BANK, BANK_WALLS, type Block, height, MART } from "../shared/campus.ts";
+import { BoxGeometry, type CanvasTexture, Color, CylinderGeometry, DoubleSide, TorusGeometry } from "three";
+import { BANK, BANK_WALLS, type Block, BUILDINGS, FOOD_ROW, height, land, MART, roofOf } from "../shared/campus.ts";
+import { Pile } from "./campus.tsx";
 import { join, type Part } from "./furniture.tsx";
 import { plate, stripes } from "./paint.ts";
 
@@ -138,5 +139,87 @@ export function Mart() {
         );
       })}
     </group>
+  );
+}
+
+const ROW_SHOPS: [name: string, back: string, ink: string][] = [
+  ["LAUNDRY", "#8b2f2f", "#f6efe4"],
+  ["MEDICAL STORES", "#f4f1ea", "#b82424"],
+  ["SINHGAD FRUIT CENTER", "#2c6b3b", "#fff"],
+  ["STATIONERY & GENERAL", "#a83226", "#fff"],
+  ["AMUL", "#2457a0", "#fff"],
+  ["MANJU", "#1f4278", "#fff"],
+];
+const tileBlock = BUILDINGS.find((b) => b.id === 365522069)!;
+/** Stepped tiled-roof shop strip along the road north of Central Bank, plus the tiled hip roof of the building beside the pool. */
+export function FoodRow() {
+  const { signs, clinic, roof } = useMemo(() => {
+    const pile = new Pile();
+    const [a, b, c, d] = tileBlock.p;
+    const mix = (p: number[], q: number[], t: number) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
+    const [m, n] = [mix(a, d, 0.5), mix(b, c, 0.5)];
+    const y = roofOf(tileBlock) + 0.1;
+    const at = (p: number[], up = 0) => [p[0], y + up, p[1]];
+    const [p, q] = [at(mix(m, n, 0.22), 2.7), at(mix(n, m, 0.22), 2.7)];
+    const [A, B, C, D] = [a, b, c, d].map((v) => at(v, 0));
+    const tint = new Color("#8f553c");
+    pile.tri(D, p, A, tint);
+    pile.tri(B, q, C, tint);
+    pile.quad(A, p, q, B, tint.clone().multiplyScalar(0.92));
+    pile.quad(C, q, p, D, tint.clone().multiplyScalar(1.06));
+    return {
+      signs: ROW_SHOPS.map(([name, back, ink]): CanvasTexture => plate(768, 144, back, ink, [[name, name.length > 16 ? 50 : 72, 76]])),
+      clinic: plate(512, 160, "#2b5fa8", "#fff", [["CAMPUS CLINIC", 54, 84]]),
+      roof: pile.done(),
+    };
+  }, []);
+  const { x, z, w, d, r } = FOOD_ROW;
+  const n = ROW_SHOPS.length;
+  const bw = w / n;
+  const [sn, cs] = [Math.sin(r), Math.cos(r)];
+  return (
+    <>
+      <mesh geometry={roof} castShadow receiveShadow><meshStandardMaterial vertexColors roughness={0.9} flatShading side={DoubleSide} /></mesh>
+      <group position={[x, 0, z]} rotation-y={r}>
+        {ROW_SHOPS.map(([, ,], i) => {
+          const lx = -w / 2 + (i + 0.5) * bw;
+          const wx = x + lx * cs;
+          const wz = z - lx * sn;
+          const by = land(wx, wz + d / 2 + 0.5);
+          const shut = i === 0;
+          return (
+            <group key={i} position={[lx, by, 0]}>
+              {/* foundation plinth + stepped white shop wall */}
+              <mesh position={[0, -0.7, -0.15]} castShadow receiveShadow><boxGeometry args={[bw + 0.04, 3.2, d - 0.6]} /><meshStandardMaterial color="#d2cec4" roughness={0.95} /></mesh>
+              <mesh position={[0, 2.05, -0.35]} castShadow receiveShadow><boxGeometry args={[bw + 0.04, 3.1, d - 1.0]} /><meshStandardMaterial color="#ebe8e1" roughness={0.92} /></mesh>
+              {/* raised concrete verandah deck + front plinth */}
+              <mesh position={[0, 0.3, d / 2 - 0.4]} castShadow receiveShadow><boxGeometry args={[bw + 0.04, 1.3, 1.35]} /><meshStandardMaterial color="#c4bfb4" roughness={0.95} /></mesh>
+              {/* dark recessed shop opening + optional counter/shutter */}
+              <mesh position={[0, 1.9, d / 2 - 0.82]}><planeGeometry args={[bw - 1.2, 2.25]} /><meshStandardMaterial color={shut ? "#5d6870" : "#221f1c"} roughness={shut ? 0.55 : 0.95} /></mesh>
+              {!shut && <mesh position={[0, 1.35, d / 2 - 0.7]} castShadow><boxGeometry args={[bw - 1.6, 0.85, 0.36]} /><meshStandardMaterial color={["#8a5f3f", "#b9b2a1", "#6b7d6c"][i % 3]} roughness={0.8} /></mesh>}
+              {/* square white concrete pillars */}
+              <mesh position={[-bw / 2 + 0.14, 2.15, d / 2 + 0.14]} castShadow receiveShadow><boxGeometry args={[0.28, 2.8, 0.28]} /><meshStandardMaterial color="#ebe8e1" roughness={0.9} /></mesh>
+              {i === n - 1 && <mesh position={[bw / 2 - 0.14, 2.15, d / 2 + 0.14]} castShadow receiveShadow><boxGeometry args={[0.28, 2.8, 0.28]} /><meshStandardMaterial color="#ebe8e1" roughness={0.9} /></mesh>}
+              {/* iron railing along front of verandah (skip gap at bay 2 for steps) */}
+              {i !== 2 && (
+                <group position={[0, 0.95, d / 2 + 0.22]}>
+                  {[0.38, 0.8].map((ry) => <mesh key={ry} position-y={ry} castShadow><boxGeometry args={[bw - 0.3, 0.045, 0.045]} /><meshStandardMaterial color="#272a2e" roughness={0.6} /></mesh>)}
+                  {[-1.8, -0.6, 0.6, 1.8].map((px) => <mesh key={px} position={[px, 0.42, 0]}><boxGeometry args={[0.04, 0.84, 0.04]} /><meshStandardMaterial color="#272a2e" roughness={0.6} /></mesh>)}
+                </group>
+              )}
+              {i === 2 && [0, 1, 2].map((s) => <mesh key={s} position={[0, 0.18 + s * 0.24, d / 2 + 0.88 - s * 0.32]} receiveShadow castShadow><boxGeometry args={[1.8, 0.28, 0.36]} /><meshStandardMaterial color="#b2ada2" roughness={0.95} /></mesh>)}
+              {/* signboard under the tiled eaves */}
+              <mesh position={[0, 3.12, d / 2 + 0.3]}><planeGeometry args={[bw - 0.75, 0.62]} /><meshStandardMaterial map={signs[i]} roughness={0.7} /></mesh>
+              {/* overhanging terracotta tiled roof pitched down toward the road */}
+              <mesh position={[0, 3.88, 0.2]} rotation-x={0.22} castShadow receiveShadow><boxGeometry args={[bw + 0.18, 0.16, d + 1.35]} /><meshStandardMaterial color="#a95b3e" roughness={0.92} /></mesh>
+              <mesh position={[0, 3.45, d / 2 + 0.78]}><boxGeometry args={[bw + 0.18, 0.16, 0.08]} /><meshStandardMaterial color="#e0dbd0" roughness={0.85} /></mesh>
+              {/* red side awning on the first bay (Laundry) and overhead blue clinic board on bay 2 */}
+              {i === 0 && <mesh position={[-bw / 2 - 0.7, 2.55, d / 2 - 0.25]} rotation-x={0.22} castShadow><boxGeometry args={[1.4, 0.08, 2.1]} /><meshStandardMaterial color="#9e2f2a" roughness={0.8} /></mesh>}
+              {i === 1 && <mesh position={[0.4, 4.12, d / 2 + 0.55]}><planeGeometry args={[2.7, 0.72]} /><meshStandardMaterial map={clinic} roughness={0.65} /></mesh>}
+            </group>
+          );
+        })}
+      </group>
+    </>
   );
 }

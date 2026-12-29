@@ -1,13 +1,13 @@
 import { Html } from "@react-three/drei";
 import { type ThreeEvent, useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
-import { BackSide, BoxGeometry, BufferGeometry, Color, ConeGeometry, CylinderGeometry, type DirectionalLight, DoubleSide, ExtrudeGeometry, Float32BufferAttribute, IcosahedronGeometry, PlaneGeometry, ShaderMaterial, Shape, ShapeUtils, Vector2 } from "three";
+import { BackSide, BoxGeometry, BufferGeometry, type CanvasTexture, Color, ConeGeometry, CylinderGeometry, type DirectionalLight, DoubleSide, ExtrudeGeometry, Float32BufferAttribute, IcosahedronGeometry, PlaneGeometry, ShaderMaterial, Shape, ShapeUtils, Vector2 } from "three";
 import { BANK, baseOf, BLOCK_H, BUILDINGS, type Building, CRICKET, doorway, edgeNear, FIELDS, FLOOR_H, GATE, GATE_PARTS, GROUND, height, HOSTEL, inBounds, land, porch, ROADS, roofOf, STEPS, worked } from "../shared/campus.ts";
 import type { Spot } from "../shared/plan.ts";
 import { type Guest, game, plan, useGame } from "./game.ts";
 import { join, Many, type Part, type Place } from "./furniture.tsx";
-import { boards, concrete, facade, gateBoard, gravel, grit, nameBoard, SKIN, stageDoor } from "./paint.ts";
-import { Bank, Gate, Marathi, Mart } from "./fronts.tsx";
+import { boards, concrete, facade, gateBoard, gravel, grit, masonry, nameBoard, plazaSlabs, SKIN, stageDoor, stageFascia, stageSign } from "./paint.ts";
+import { Bank, FoodRow, Gate, Marathi, Mart } from "./fronts.tsx";
 import { Avenue } from "./avenue.tsx";
 import { Cars } from "./cars.tsx";
 import { Hostel } from "./hostel.tsx";
@@ -15,7 +15,7 @@ import { South } from "./south.tsx";
 import { North } from "./north.tsx";
 import { Parking } from "./parking.tsx";
 import { type Place as Named, sees } from "./sight.ts";
-import { Plants } from "./plants.tsx";
+import { Hedge, Plants } from "./plants.tsx";
 
 export const HAZE = "#cfdfe2";
 
@@ -198,7 +198,7 @@ const hedge = join([[new IcosahedronGeometry(1.15, 2).scale(1, 0.6, 1), 0, 1.05,
 /* ---------- buildings ---------- */
 
 const PAINT = ["#ecd9b6", "#e8c9a4", "#dfe0cf", "#f0e3cb", "#d9b79a", "#cfd6cb", "#e6bfae", "#efe6d6", "#c9d4da", "#e9d58f"];
-const OWN: Record<number, string> = { 360497263: "#dd9f8c", 360291860: "#e9ebec", 360291901: "#e9ebec", 360291819: "#e9ebec", 360291864: "#e9ebec", 365522063: "#e9e0c6", 360497336: "#dcd6c6" };
+const OWN: Record<number, string> = { 360497263: "#dd9f8c", 360291860: "#e9ebec", 360291901: "#e9ebec", 360291819: "#e9ebec", 360291864: "#e9ebec", 365522063: "#e9e0c6", 365522069: "#e9e5dc", 360291913: "#dcd7cc", 360291728: "#d9d3c8", 360291766: "#ddd7cc", 360291738: "#dcd7cd", 360291879: "#d6d1c6", 360497336: "#dcd6c6" };
 const BAY = 3.4;
 const RIM = 0.9; // the low wall around a flat roof
 
@@ -477,20 +477,21 @@ export function Campus({ onWalk }: { onWalk: (e: ThreeEvent<MouseEvent>) => void
       <Many geometry={hedge} at={beds}><meshStandardMaterial color="#a9b93a" roughness={1} flatShading /></Many>
       <Bank />
       <Mart />
+      <FoodRow />
       <North stones={stones} />
       <South stones={stones} bay={bay} />
       <Cars />
       <Hostel bay={bay} />
       <Wicket />
       <MainGate />
-      <Boards />
+      <Boards stones={stones} skin={skin} />
       <Signs />
     </>
   );
 }
 
 /** The name over each door, and for the college blocks the department above it. */
-function Boards() {
+function Boards({ stones, skin }: { stones: CanvasTexture; skin: CanvasTexture }) {
   const made = useMemo(() => BUILDINGS.filter((b) => b.block).map((b) => {
     const k = b.block!;
     const maroon = k.style === "framed";
@@ -507,7 +508,7 @@ function Boards() {
       {k.code === "C-3" && <Doors />}
       {k.photo && k.code !== "C-3" && <Gate block={k} />}
       {k.marathi && <Marathi text={k.marathi} />}
-      {k.style === "hall" && <Stage />}
+      {k.style === "hall" && <Stage doorPos={k.door} r={r} base={y} stones={stones} skin={skin} />}
     </group>
   ));
 }
@@ -541,17 +542,174 @@ function Doors() {
   );
 }
 
-const gable = new ExtrudeGeometry(new Shape([[-9.5, 0], [9.5, 0], [9.5, 0.9], [5, 1.6], [0, 1.9], [-5, 1.6], [-9.5, 0.9]].map(([x, y]) => new Vector2(x, y))), { depth: 1.5, bevelEnabled: false });
-/** The front of the Cultural Center. */
-function Stage() {
-  const door = useMemo(stageDoor, []);
+const gable = (() => {
+  const shape = new Shape();
+  shape.moveTo(-9.8, 0);
+  shape.lineTo(9.8, 0);
+  shape.lineTo(9.8, 0.95);
+  for (let i = 1; i <= 24; i++) {
+    const x = 9.8 - (19.6 * i) / 24;
+    shape.lineTo(x, 0.95 + 1.0 * (1 - (x / 9.8) ** 2));
+  }
+  shape.closePath();
+  const g = new ExtrudeGeometry(shape, { depth: 2.05, bevelEnabled: false });
+  const pos = g.attributes.position;
+  const uv = g.attributes.uv;
+  for (let i = 0; i < pos.count; i++) uv.setXY(i, (pos.getX(i) + 9.8) / 19.6, pos.getY(i) / 1.95);
+  return g;
+})();
+/** Conforms a local rectangle over the terrain around the Cultural Center. */
+function localGround(doorPos: Spot, r: number, base: number, x0: number, x1: number, z0: number, z1: number, lift: number, step = 1.2, tint = "#fff", uvScale = 5) {
+  const pile = new Pile();
+  const c = new Color(tint);
+  const [sn, cs] = [Math.sin(r), Math.cos(r)];
+  const pt = (lx: number, lz: number) => {
+    const [wx, wz] = [doorPos.x + lx * cs + lz * sn, doorPos.z - lx * sn + lz * cs];
+    return [lx, height(wx, wz) - base + lift, lz];
+  };
+  const [nx, nz] = [Math.max(1, Math.round((x1 - x0) / step)), Math.max(1, Math.round((z1 - z0) / step))];
+  for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
+    const [a, b, d, e] = [x0 + ((x1 - x0) * i) / nx, x0 + ((x1 - x0) * (i + 1)) / nx, z0 + ((z1 - z0) * j) / nz, z0 + ((z1 - z0) * (j + 1)) / nz];
+    pile.quad(pt(a, e), pt(b, e), pt(b, d), pt(a, d), c, [a / uvScale, d / uvScale, b / uvScale, e / uvScale]);
+  }
+  return pile.done();
+}
+const pine = join([
+  [new CylinderGeometry(0.16, 0.34, 15.5, 8), 0, 7.6, 0],
+  ...Array.from({ length: 9 }, (_, i): Part => [new ConeGeometry(2.7 - i * 0.24, 2.2 - i * 0.08, 9), 0, 4.2 + i * 1.45, 0]),
+]);
+/** The front of the Cultural Center and its open amphitheatre plaza, built after street photos. */
+function Stage({ doorPos, r, base, stones, skin }: { doorPos: Spot; r: number; base: number; stones: CanvasTexture; skin: CanvasTexture }) {
+  const [sn, cs] = [Math.sin(r), Math.cos(r)];
+  const relY = (lx: number, lz: number) => land(doorPos.x + lx * cs + lz * sn, doorPos.z - lx * sn + lz * cs) - base;
+  const { sign, fascia, door, slabs, stone, plaza, apron, rightHedge, backHedge, backBox, kerbSlope } = useMemo(() => {
+    const st = masonry();
+    st.repeat.set(3.4, 0.8);
+    const sl = plazaSlabs();
+    const box = new Pile();
+    const [w, d, y0, y1] = [13.2, 9.2, 7.45, 11.6];
+    const [cx, cz] = [1, -7.5];
+    const [x0, x1, z0, z1] = [cx - w / 2, cx + w / 2, cz - d / 2, cz + d / 2];
+    const white = new Color("#e7e5de");
+    const face = (a: number[], b: number[], cc: number[], dd: number[], uv: number[]) => box.quad(a, b, cc, dd, white, uv);
+    // lower weathered wall + stained parapet band
+    face([x0, y0, z1], [x1, y0, z1], [x1, y1 - 0.85, z1], [x0, y1 - 0.85, z1], [0, SKIN.wall[0], 1.6, SKIN.wall[1]]);
+    face([x0, y1 - 0.85, z1], [x1, y1 - 0.85, z1], [x1, y1, z1], [x0, y1, z1], [0, SKIN.edge[0], 1.6, SKIN.edge[1]]);
+    face([x1, y0, z1], [x1, y0, z0], [x1, y1 - 0.85, z0], [x1, y1 - 0.85, z1], [0, SKIN.wall[0], 1.1, SKIN.wall[1]]);
+    face([x1, y1 - 0.85, z1], [x1, y1 - 0.85, z0], [x1, y1, z0], [x1, y1, z1], [0, SKIN.edge[0], 1.1, SKIN.edge[1]]);
+    face([x0, y0, z0], [x0, y0, z1], [x0, y1 - 0.85, z1], [x0, y1 - 0.85, z0], [0, SKIN.wall[0], 1.1, SKIN.wall[1]]);
+    face([x0, y1 - 0.85, z0], [x0, y1 - 0.85, z1], [x0, y1, z1], [x0, y1, z0], [0, SKIN.edge[0], 1.1, SKIN.edge[1]]);
+    face([x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], [0, SKIN.wall[0], 1.6, SKIN.wall[1]]);
+    face([x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], [0, SKIN.plain[0], 1, SKIN.plain[1]]);
+    // right-side upper cantilever overhang seen behind the fascia
+    const [ox0, ox1, oy0, oy1] = [x1 - 0.1, x1 + 1.1, y0 + 2.1, y1 - 0.05];
+    face([ox0, oy0, z1], [ox1, oy0, z1], [ox1, oy1, z1], [ox0, oy1, z1], [0, SKIN.edge[0], 0.3, SKIN.edge[1]]);
+    face([ox1, oy0, z1], [ox1, oy0, z0 + 1.2], [ox1, oy1, z0 + 1.2], [ox1, oy1, z1], [0, SKIN.edge[0], 1, SKIN.edge[1]]);
+    face([ox0, oy1, z1], [ox1, oy1, z1], [ox1, oy1, z0 + 1.2], [ox0, oy1, z0 + 1.2], [0, SKIN.plain[0], 0.5, SKIN.plain[1]]);
+    face([ox1, oy0, z1], [ox0, oy0, z1], [ox0, oy0, z0 + 1.2], [ox1, oy0, z0 + 1.2], [0, SKIN.plain[0], 0.5, SKIN.plain[1]]);
+    const yStart = relY(10.2, 12.6);
+    const yEnd = relY(10.2, 17.2);
+    const rh: Place[] = Array.from({ length: 6 }, (_, i) => {
+      const lz = 12.9 + i * 0.8;
+      return { x: 10.2, z: lz, y: relY(10.2, lz) + 0.36, r: i * 1.4, s: [0.9, 1.05, 0.9] as [number, number, number], color: ["#a8ba3b", "#b6c444", "#92a935"][i % 3] };
+    });
+    const bh: Place[] = Array.from({ length: 7 }, (_, i) => {
+      const lx = 11.4 + i * 1;
+      return { x: lx, z: -0.65, y: relY(lx, -0.65) + 0.65, r: i * 2.1, s: [1.35, 1.7 + (i % 2) * 0.35, 1.25] as [number, number, number], color: ["#4a7335", "#5a823f", "#3f652e"][i % 3] };
+    });
+    return {
+      sign: stageSign(),
+      fascia: stageFascia(),
+      door: stageDoor(),
+      slabs: sl,
+      stone: st,
+      plaza: localGround(doorPos, r, base, -9.8, 9.8, 8.2, 18.0, 0.08, 1.2, "#d8cfbc", 5.2),
+      apron: localGround(doorPos, r, base, -10.5, 11.2, 0.5, 8.3, 0.07, 1.5, "#74716d", 5),
+      rightHedge: rh,
+      backHedge: bh,
+      backBox: box.done(),
+      kerbSlope: -Math.atan2(yEnd - yStart, 4.6),
+    };
+  }, [doorPos, r, base]);
   return (
     <>
-      <mesh position={[0, 3.6, 0.35]} castShadow receiveShadow><boxGeometry args={[18, 9, 0.9]} /><meshStandardMaterial color="#b4b8bd" roughness={0.6} /></mesh>
-      <mesh geometry={gable} position={[0, 7.7, -0.3]} castShadow receiveShadow><meshStandardMaterial color="#cdd0d3" roughness={0.6} /></mesh>
-      <mesh position={[0, 4.35, 0.82]}><planeGeometry args={[14.4, 6.4]} /><meshStandardMaterial map={door} roughness={0.6} /></mesh>
-      <mesh position={[0, 0.1, 0.6]} castShadow receiveShadow><boxGeometry args={[18, 1.9, 1.2]} /><meshStandardMaterial color="#a3a6a8" roughness={0.9} /></mesh>
-      {[-5, 5].map((x) => [0, 1, 2].map((i) => <mesh key={`${x}${i}`} position={[x, i * 0.25 - 0.1, 1.95 - i * 0.3]} castShadow receiveShadow><boxGeometry args={[1.6, 0.9, 0.5]} /><meshStandardMaterial color="#e3dfd4" roughness={0.9} /></mesh>))}
+      {/* Main grey front building shell with recessed shutter bay */}
+      <mesh position={[0, -0.35, 0.35]} castShadow receiveShadow><boxGeometry args={[18.4, 2.4, 1.1]} /><meshStandardMaterial color="#8f9397" roughness={0.92} /></mesh>
+      <mesh position={[0, 4.2, 0.12]} castShadow receiveShadow><boxGeometry args={[18.4, 6.7, 1.0]} /><meshStandardMaterial color="#a6abb0" roughness={0.78} /></mesh>
+      <mesh position={[-8.25, 3.3, 0.76]} castShadow receiveShadow><boxGeometry args={[1.9, 4.9, 0.34]} /><meshStandardMaterial color="#b1b6bb" roughness={0.7} /></mesh>
+      <mesh position={[8.25, 3.3, 0.76]} castShadow receiveShadow><boxGeometry args={[1.9, 4.9, 0.34]} /><meshStandardMaterial color="#b1b6bb" roughness={0.7} /></mesh>
+      <mesh position={[0, 6.64, 0.76]} castShadow receiveShadow><boxGeometry args={[18.4, 1.78, 0.34]} /><meshStandardMaterial color="#b1b6bb" roughness={0.7} /></mesh>
+      {/* Signage painted directly on the grey spandrel band */}
+      <mesh position={[0, 6.64, 0.94]}><planeGeometry args={[18.4, 1.78]} /><meshStandardMaterial map={sign} roughness={0.62} /></mesh>
+      {/* Recessed folding shutter grid inside a dark steel frame */}
+      <mesh position={[0, 3.28, 0.64]}><planeGeometry args={[14.4, 4.82]} /><meshStandardMaterial map={door} roughness={0.58} metalness={0.08} /></mesh>
+      <mesh position={[0, 5.74, 0.78]} castShadow><boxGeometry args={[14.7, 0.16, 0.32]} /><meshStandardMaterial color="#24282c" roughness={0.5} /></mesh>
+      <mesh position={[0, 0.85, 0.78]} castShadow><boxGeometry args={[14.7, 0.1, 0.32]} /><meshStandardMaterial color="#24282c" roughness={0.5} /></mesh>
+      {[-7.28, 7.28].map((x) => <mesh key={x} position={[x, 3.28, 0.78]} castShadow><boxGeometry args={[0.16, 4.95, 0.32]} /><meshStandardMaterial color="#24282c" roughness={0.5} /></mesh>)}
+      {/* Arched cantilevered aluminum fascia */}
+      <mesh geometry={gable} position={[0, 7.5, -0.3]} castShadow receiveShadow><meshStandardMaterial map={fascia} roughness={0.45} metalness={0.18} /></mesh>
+      {/* Small electrical box and wall lamp on the right pier */}
+      <mesh position={[8.15, 1.65, 0.98]} castShadow><boxGeometry args={[0.58, 0.72, 0.2]} /><meshStandardMaterial color="#595e63" roughness={0.6} /></mesh>
+      <mesh position={[8.42, 3.1, 0.96]}><cylinderGeometry args={[0.025, 0.025, 2.3, 6]} /><meshStandardMaterial color="#6d7277" roughness={0.6} /></mesh>
+      <mesh position={[8.42, 4.45, 1.05]} castShadow><sphereGeometry args={[0.13, 10, 8]} /><meshStandardMaterial color="#ebe9e2" roughness={0.4} /></mesh>
+      <mesh position={[-8.35, 3.4, 0.96]}><cylinderGeometry args={[0.025, 0.025, 4.9, 6]} /><meshStandardMaterial color="#6d7277" roughness={0.6} /></mesh>
+      {/* Left and right concrete entry steps aligned with columns 2 and 9 */}
+      {[-5.04, 5.04].map((x) => (
+        <group key={x} position={[x, 0, 0]}>
+          {[0, 1, 2, 3].map((i) => (
+            <mesh key={i} position={[0, i * 0.22 - 0.14, 1.98 - i * 0.3]} castShadow receiveShadow>
+              <boxGeometry args={[1.48, 0.56, 0.36 + (i === 3 ? 0.26 : 0)]} />
+              <meshStandardMaterial color={i % 2 ? "#c8c5bd" : "#bebbb2"} roughness={0.92} />
+            </mesh>
+          ))}
+        </group>
+      ))}
+      {/* Taller weathered concrete upper story behind the fascia */}
+      <mesh geometry={backBox} castShadow receiveShadow><meshStandardMaterial vertexColors map={skin} roughness={0.92} side={DoubleSide} /></mesh>
+      {[-3.9, -0.9, 2.1, 5.1].map((x) => (
+        <group key={x} position={[x, 9.95, -2.86]}>
+          <mesh><planeGeometry args={[1.15, 0.9]} /><meshStandardMaterial color="#2c3135" roughness={0.4} /></mesh>
+          <mesh position-z={0.02}><boxGeometry args={[0.06, 0.92, 0.03]} /><meshStandardMaterial color="#ecebe5" roughness={0.6} /></mesh>
+          <mesh position-z={0.02}><boxGeometry args={[1.16, 0.06, 0.03]} /><meshStandardMaterial color="#ecebe5" roughness={0.6} /></mesh>
+        </group>
+      ))}
+      {/* Rooftop lightning arrester mast on the right upper corner */}
+      <group position={[6.3, 11.6, -4.3]}>
+        <mesh position-y={1.55} castShadow><cylinderGeometry args={[0.035, 0.055, 3.1, 6]} /><meshStandardMaterial color="#55595e" roughness={0.45} metalness={0.5} /></mesh>
+        <mesh position-y={3.15}><sphereGeometry args={[0.13, 10, 8]} /><meshStandardMaterial color="#3c4044" roughness={0.35} metalness={0.6} /></mesh>
+        {[0, 2.1, 4.2].map((a) => <mesh key={a} position={[Math.sin(a) * 0.25, 0.55, Math.cos(a) * 0.25]} rotation={[Math.cos(a) * 0.36, 0, -Math.sin(a) * 0.36]}><cylinderGeometry args={[0.02, 0.02, 1.25, 5]} /><meshStandardMaterial color="#55595e" roughness={0.5} /></mesh>)}
+      </group>
+      {/* White foundation plaque monument next to the front-right corner */}
+      <group position={[10.2, relY(10.2, 0.55), 0.55]}>
+        <mesh position-y={0.95} castShadow receiveShadow><boxGeometry args={[1.45, 2.2, 0.48]} /><meshStandardMaterial color="#e6e4de" roughness={0.9} /></mesh>
+        <mesh position={[0, 1.15, 0.25]}><planeGeometry args={[0.88, 1.05]} /><meshStandardMaterial color="#2a2a2d" roughness={0.35} /></mesh>
+      </group>
+      {/* Rubble-stone retaining wall continuing right past the plaque monument */}
+      <group position={[14.2, relY(14.2, 0.3), 0.3]}>
+        <mesh position-y={0.45} castShadow receiveShadow><boxGeometry args={[6.4, 1.35, 0.45]} /><meshStandardMaterial map={stone} roughness={0.95} /></mesh>
+        <mesh position-y={1.18} castShadow receiveShadow><boxGeometry args={[6.48, 0.12, 0.56]} /><meshStandardMaterial color="#cfcbc2" roughness={0.9} /></mesh>
+      </group>
+      <Hedge at={backHedge} />
+      {/* Low kerb parapet with golden duranta hedge flanking the right edge of the stone plaza */}
+      <mesh position={[10.2, relY(10.2, 14.9) + 0.04, 14.9]} rotation-x={kerbSlope} castShadow receiveShadow>
+        <boxGeometry args={[0.52, 0.9, 4.7]} />
+        <meshStandardMaterial color="#b4b0a7" roughness={0.95} />
+      </mesh>
+      <Hedge at={rightHedge} />
+      {/* Tall columnar conifer standing beside the left corner */}
+      <mesh geometry={pine} position={[-11.6, relY(-11.6, -4), -4]} castShadow receiveShadow><meshStandardMaterial color="#2f4f2b" roughness={0.95} flatShading /></mesh>
+      {/* Asphalt apron right in front of the Cultural Center and stone-slab amphitheatre plaza */}
+      <mesh geometry={apron} receiveShadow><meshStandardMaterial vertexColors map={stones} roughness={0.96} polygonOffset polygonOffsetUnits={-6} /></mesh>
+      <mesh geometry={plaza} receiveShadow><meshStandardMaterial vertexColors map={slabs} roughness={0.95} polygonOffset polygonOffsetUnits={-7} /></mesh>
+      {/* Black-and-yellow striped speed bump crossing the curving road NE of the plaza */}
+      <group position={[12.8, relY(12.8, 9.5) + 0.14, 9.5]} rotation-y={-0.73}>
+        {Array.from({ length: 10 }, (_, i) => (
+          <mesh key={i} position={[0, 0, (i - 4.5) * 0.48]} receiveShadow>
+            <boxGeometry args={[0.58, 0.08, 0.46]} />
+            <meshStandardMaterial color={i % 2 ? "#d5b23c" : "#2b2c2e"} roughness={0.8} />
+          </mesh>
+        ))}
+      </group>
     </>
   );
 }
