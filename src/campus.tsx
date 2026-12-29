@@ -2,7 +2,7 @@ import { Html } from "@react-three/drei";
 import { type ThreeEvent, useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
 import { BackSide, BufferGeometry, Color, ConeGeometry, CylinderGeometry, type DirectionalLight, DoubleSide, ExtrudeGeometry, Float32BufferAttribute, IcosahedronGeometry, PlaneGeometry, ShaderMaterial, Shape, ShapeUtils, Vector2 } from "three";
-import { BUILDINGS, type Building, CRICKET, doorway, edgeNear, FIELDS, FLOOR_H, GATE, GATE_PARTS, GROUND, height, inBounds, porch, ROADS, TREES } from "../shared/campus.ts";
+import { BUILDINGS, type Building, CRICKET, doorway, edgeNear, FIELDS, FLOOR_H, GATE, GATE_PARTS, GROUND, height, inBounds, land, porch, ROADS, STEPS, TREES } from "../shared/campus.ts";
 import { dice, type Spot } from "../shared/plan.ts";
 import { type Guest, game, plan, useGame } from "./game.ts";
 import { join, Many, type Part, type Place } from "./furniture.tsx";
@@ -50,7 +50,7 @@ function hills() {
   const [grass, dry, earth, town, c] = ["#7f9a4c", "#b3a764", "#b98d5e", "#b9aa8d", "#fff"].map((v) => new Color(v));
   for (let i = 0; i < p.count; i++) {
     const [x, z] = [p.getX(i), p.getZ(i)];
-    p.setY(i, height(x, z));
+    p.setY(i, land(x, z));
     const n = wave(x, z);
     c.copy(grass).lerp(dry, Math.max(0, Math.min(1, 0.45 + n * 0.6))).lerp(earth, Math.max(0, wave(z * 1.7, x * 1.3) - 0.35) * 0.9);
     if (!inBounds(x, z)) c.lerp(town, 0.65);
@@ -104,6 +104,57 @@ function lawns() {
   }
   return pile.done();
 }
+
+const PAINTED = ["#e0a526", "#c8372d", "#2f8fa3", "#efe9dc", "#d9632b", "#4c9a4a", "#7b57a6"];
+function stairs() {
+  const pile = new Pile();
+  const [tread, riser, wall, iron, brick] = ["#8d8a84", "#66615a", "#7a6f63", "#25272a", "#a8604a"].map((c) => new Color(c));
+  for (const f of STEPS) {
+    const [s, c] = [Math.sin(f.r), Math.cos(f.r)];
+    const at = (side: number, up: number, y: number) => [f.x + s * up + c * side, y, f.z + c * up - s * side];
+    const box = (a0: number, a1: number, u0: number, u1: number, y0: number, y1: number, t: Color) => {
+      pile.quad(at(a0, u0, y1), at(a0, u1, y1), at(a1, u1, y1), at(a1, u0, y1), t);
+      pile.quad(at(a1, u0, y0), at(a0, u0, y0), at(a0, u0, y1), at(a1, u0, y1), t);
+      pile.quad(at(a0, u1, y0), at(a1, u1, y0), at(a1, u1, y1), at(a0, u1, y1), t);
+      pile.quad(at(a0, u0, y0), at(a0, u1, y0), at(a0, u1, y1), at(a0, u0, y1), t);
+      pile.quad(at(a1, u1, y0), at(a1, u0, y0), at(a1, u0, y1), at(a1, u1, y1), t);
+    };
+    const w = f.width / 2;
+    f.levels.forEach((y, i) => {
+      const [u0, u1] = [i * f.tread, (i + 1) * f.tread];
+      box(-w, w, u0, u1, y - 3, y, tread);
+      const low = i ? f.levels[i - 1] : land(f.x, f.z) - 0.3;
+      pile.quad(at(w, u0 - 0.012, low), at(-w, u0 - 0.012, low), at(-w, u0 - 0.012, y - 0.03), at(w, u0 - 0.012, y - 0.03), f.walls ? new Color(PAINTED[i % PAINTED.length]) : riser);
+      if (!f.walls) return;
+      for (const side of [-1, 1]) {
+        const [a, b] = [side * w, side * (w + 0.34)].sort((p, q) => p - q);
+        box(a, b, u0, u1, y - 3, y + 0.42, wall);
+        if (i % 5) continue;
+        // a post every fifth step, and rails up to the next one
+        const m = side * (w + 0.17);
+        const j = Math.min(f.levels.length - 1, i + 5);
+        box(m - 0.03, m + 0.03, u0, u0 + 0.06, y, y + 1.2, iron);
+        for (const h of [0.75, 1.17]) {
+          const [p, q, y1] = [u0, j * f.tread, f.levels[j]];
+          pile.quad(at(m, p, y + h), at(m, q, y1 + h), at(m, q, y1 + h + 0.06), at(m, p, y + h + 0.06), iron);
+          pile.quad(at(m - 0.03, p, y + h + 0.06), at(m - 0.03, q, y1 + h + 0.06), at(m + 0.03, q, y1 + h + 0.06), at(m + 0.03, p, y + h + 0.06), iron);
+        }
+      }
+    });
+    if (!f.walls) continue;
+    // red paving at the bottom
+    const on = (side: number, up: number) => at(side, up, height(at(side, up, 0)[0], at(side, up, 0)[2]) + 0.07);
+    for (let u = -8; u < 0; u++) for (let a = -3; a < 3; a++) pile.quad(on(a, u), on(a, u + 1 - 0.001), on(a + 1, u + 1 - 0.001), on(a + 1, u), brick.clone().multiplyScalar((a + u) % 2 ? 0.94 : 1.04));
+  }
+  return pile.done();
+}
+/** Round beds with a clipped hedge, left and right of the coloured steps. */
+const beds: Place[] = STEPS.filter((f) => f.walls).flatMap((f) => [-1, 1].map((side) => {
+  const [x, z] = [f.x + Math.cos(f.r) * side * 4.1 - Math.sin(f.r) * 0.9, f.z - Math.sin(f.r) * side * 4.1 - Math.cos(f.r) * 0.9];
+  return { x, z, y: land(x, z) };
+}));
+const bed = new CylinderGeometry(1.25, 1.25, 2.2, 22).translate(0, -0.3, 0);
+const hedge = join([[new IcosahedronGeometry(1.15, 2).scale(1, 0.6, 1), 0, 1.05, 0]]);
 
 /* ---------- buildings ---------- */
 
@@ -294,7 +345,7 @@ const sky = new ShaderMaterial({
 });
 
 export function Campus({ onWalk }: { onWalk: (e: ThreeEvent<MouseEvent>) => void }) {
-  const made = useMemo(() => ({ ground: hills(), dust: strips(1.3, 0.05, () => "#b89a72"), tar: strips(0, 0.08, (path) => (path ? "#c4a982" : "#66625f")), lawn: lawns(), ...blocks() }), []);
+  const made = useMemo(() => ({ ground: hills(), dust: strips(1.3, 0.05, () => "#b89a72"), tar: strips(0, 0.08, (path) => (path ? "#c4a982" : "#66625f")), lawn: lawns(), stairs: stairs(), ...blocks() }), []);
   const bay = useMemo(facade, []);
   const speck = useMemo(() => {
     const t = grit();
@@ -310,6 +361,7 @@ export function Campus({ onWalk }: { onWalk: (e: ThreeEvent<MouseEvent>) => void
       <mesh ref={dome} material={sky} renderOrder={-1} frustumCulled={false}><sphereGeometry args={[700, 32, 16]} /></mesh>
       <group onClick={onWalk}>
         <mesh geometry={made.ground} receiveShadow><meshStandardMaterial vertexColors map={speck} roughness={1} /></mesh>
+        <mesh geometry={made.stairs} castShadow receiveShadow><meshStandardMaterial vertexColors roughness={0.9} side={DoubleSide} /></mesh>
         <mesh geometry={made.walls} castShadow receiveShadow><meshStandardMaterial vertexColors map={bay} roughness={0.85} /></mesh>
       </group>
       <mesh geometry={made.lawn} receiveShadow><meshStandardMaterial vertexColors roughness={1} polygonOffset polygonOffsetUnits={-2} /></mesh>
@@ -319,6 +371,8 @@ export function Campus({ onWalk }: { onWalk: (e: ThreeEvent<MouseEvent>) => void
       <Many geometry={tank} at={tanks}><meshStandardMaterial color="#23262a" roughness={0.5} /></Many>
       <Many geometry={trunk} at={trunks}><meshStandardMaterial color="#6b5140" roughness={1} /></Many>
       {CROWNS.map((g, k) => <Many key={k} geometry={g} at={crowns[k]}><meshStandardMaterial roughness={0.95} flatShading /></Many>)}
+      <Many geometry={bed} at={beds}><meshStandardMaterial color="#6f6358" roughness={1} /></Many>
+      <Many geometry={hedge} at={beds}><meshStandardMaterial color="#a9b93a" roughness={1} flatShading /></Many>
       <Wicket />
       <MainGate />
       <Boards />

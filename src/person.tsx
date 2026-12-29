@@ -64,7 +64,8 @@ export function PersonBody({ g, tag = true }: { g: Guest; tag?: boolean }) {
     const [ox, oz] = [p.x, p.z];
     p.x += (g.at.x - p.x) * follow;
     p.z += (g.at.z - p.z) * follow;
-    p.y = plan().height(p.x, p.z) + (game.place === "campus" ? 0.08 : 0); // roads lie a little above the ground
+    const y = plan().height(p.x, p.z) + (game.place === "campus" ? 0.08 : 0); // roads lie a little above the ground
+    p.y += (y - p.y) * (follow === 1 ? 1 : 1 - Math.exp(-16 * dt)); // soft, or stairs shake you
     root.current!.rotation.y = g.at.r;
 
     const gone = Math.hypot(p.x - ox, p.z - oz);
