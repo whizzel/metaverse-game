@@ -10,6 +10,7 @@ import { boards, concrete, facade, gateBoard, gravel, grit, nameBoard, SKIN, sta
 import { Bank, Gate, Marathi, Mart } from "./fronts.tsx";
 import { Avenue } from "./avenue.tsx";
 import { Cars } from "./cars.tsx";
+import { South } from "./south.tsx";
 import { North } from "./north.tsx";
 import { Parking } from "./parking.tsx";
 import { type Place as Named, sees } from "./sight.ts";
@@ -99,7 +100,8 @@ export function world(g: BufferGeometry) {
 /** Strips laid over the hills, `wider` than the road itself. */
 function strips(wider: number, lift: number, color: (path: boolean) => string) {
   const pile = new Pile();
-  const on = (x: number, z: number) => [x, height(x, z) + lift, z];
+  // the road in front of Kashibai Navale passes under its steps, not over them
+  const on = (x: number, z: number) => [x, (z > 78 && z < 95 ? land : height)(x, z) + lift, z];
   for (const r of ROADS) {
     const tint = new Color(color(!!r.path));
     const half = r.w / 2 + wider;
@@ -195,7 +197,7 @@ const hedge = join([[new IcosahedronGeometry(1.15, 2).scale(1, 0.6, 1), 0, 1.05,
 /* ---------- buildings ---------- */
 
 const PAINT = ["#ecd9b6", "#e8c9a4", "#dfe0cf", "#f0e3cb", "#d9b79a", "#cfd6cb", "#e6bfae", "#efe6d6", "#c9d4da", "#e9d58f"];
-const OWN: Record<number, string> = { 360497263: "#dd9f8c", 360291860: "#e9ebec", 360291901: "#e9ebec", 360291819: "#e9ebec", 360291864: "#e9ebec" };
+const OWN: Record<number, string> = { 360497263: "#dd9f8c", 360291860: "#e9ebec", 360291901: "#e9ebec", 360291819: "#e9ebec", 360291864: "#e9ebec", 365522063: "#e9e0c6", 360497336: "#dcd6c6" };
 const BAY = 3.4;
 const RIM = 0.9; // the low wall around a flat roof
 
@@ -204,7 +206,7 @@ const [WHITE, SLAB, FIN, STAIN, TILE, DARK, FRAME, PIER] = ["#efece4", "#cfcabd"
 const GLASS = [48 / 256, 72 / 256, 208 / 256, 194 / 256]; // the window in the facade picture
 
 /** One wall of a building we have photos of. */
-function blockWall(b: Building, [ax, az]: number[], [bx, bz]: number[], walls: Pile, plain: Pile) {
+export function blockWall(b: Building, [ax, az]: number[], [bx, bz]: number[], walls: Pile, plain: Pile, only?: number) {
   const { style, code, door, out: slab } = b.block!;
   const base = baseOf(b);
   const top = roofOf(b);
@@ -221,14 +223,14 @@ function blockWall(b: Building, [ax, az]: number[], [bx, bz]: number[], walls: P
   };
   const tiled = style === "fins" && code?.[0] !== "D"; // brown tiles along the roof
   const back = style === "framed" && len < 40; // the curved side of Dental, which goes on down the cliff
-  flat(0, len, base - 14, base + 0.7, 0, back ? WHITE : STAIN);
-  flat(0, len, base + 0.7, top + (tiled ? 0.55 : RIM), 0, WHITE);
+  if (only === undefined) flat(0, len, base - 14, base + 0.7, 0, back ? WHITE : STAIN);
+  flat(0, len, base + (only ? only * BLOCK_H : 0.7), top + (tiled ? 0.55 : RIM), 0, WHITE);
   if (tiled) {
     plain.quad(at(0, 0.95, top), at(len, 0.95, top), at(len, 0, top + 0.6), at(0, 0, top + 0.6), TILE);
     plain.quad(at(0, 0, top - 0.05), at(len, 0, top - 0.05), at(len, 0.95, top - 0.05), at(0, 0.95, top - 0.05), TILE);
   }
   const mid = (door.x - ax) * ux + (door.z - az) * uz;
-  const here = mid > 0 && mid < len && Math.abs((door.x - ax) * -uz + (door.z - az) * ux) < 0.5;
+  const here = only === undefined && mid > 0 && mid < len && Math.abs((door.x - ax) * -uz + (door.z - az) * ux) < 0.5;
   if (style === "framed" && len > 40) {
     // a yellow pier between the windows, and a grey frame around each
     const n = Math.round(len / 3.4);
@@ -264,7 +266,7 @@ function blockWall(b: Building, [ax, az]: number[], [bx, bz]: number[], walls: P
   if (style !== "fins") {
     // plain windows, and a ledge that runs the whole wall
     const n = Math.round(len / BAY);
-    for (let f = back ? -3 : 0; f < b.floors; f++) {
+    for (let f = only ?? (back ? -3 : 0); f < b.floors; f++) {
       const y = base + f * BLOCK_H + 1;
       box(0, len, y + 1.75, y + 1.9, 0.55, SLAB);
       for (let i = 0; i < n; i++) {
@@ -425,7 +427,7 @@ function blocks() {
 }
 
 const tank = join([[new CylinderGeometry(0.75, 0.8, 1.5, 18), 0, 0.95, 0], [new CylinderGeometry(0.3, 0.7, 0.25, 18), 0, 1.82, 0], [new CylinderGeometry(0.9, 0.9, 0.2, 12), 0, 0.1, 0]]);
-const tanks: Place[] = BUILDINGS.filter((b) => b.id % 4).map((b) => {
+const tanks: Place[] = BUILDINGS.filter((b) => b.id % 4 && b.floors > 1).map((b) => {
   const [x, z] = b.p[b.id % b.p.length];
   const k = Math.min(0.6, 2.2 / Math.hypot(b.mid.x - x, b.mid.z - z)); // just inside a corner
   return { x: x + (b.mid.x - x) * k, z: z + (b.mid.z - z) * k, y: roofOf(b) };
@@ -474,6 +476,7 @@ export function Campus({ onWalk }: { onWalk: (e: ThreeEvent<MouseEvent>) => void
       <Bank />
       <Mart />
       <North stones={stones} />
+      <South stones={stones} bay={bay} />
       <Cars />
       <Wicket />
       <MainGate />

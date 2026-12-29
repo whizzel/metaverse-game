@@ -21,7 +21,7 @@ export const lattice = (wide: number, high: number) => {
     }).flat(),
   ]);
 };
-const folded = lattice(3, 2.55);
+export const folded = lattice(3, 2.55);
 const garland = join([
   ...Array.from({ length: 5 }, (_, i): Part => [new TorusGeometry(0.34, 0.06, 6, 12, Math.PI).rotateZ(Math.PI), (i - 2) * 0.62, 2.62, 0.1]),
   ...Array.from({ length: 6 }, (_, i): Part => [new CylinderGeometry(0.07, 0.04, 0.42, 7), (i - 2.5) * 0.62, 2.42, 0.1]),
@@ -33,7 +33,7 @@ const grid = (w: number, h: number, nx: number, ny: number) => join([
   ...Array.from({ length: ny + 1 }, (_, i): Part => [new BoxGeometry(w, 0.035, 0.04), 0, (i / ny - 0.5) * h, 0]),
 ]);
 const pane = grid(2.3, 1.55, 3, 3);
-function Window({ x, y = 1.55, w = 2.3, h = 1.55 }: { x: number; y?: number; w?: number; h?: number }) {
+export function Window({ x, y = 1.55, w = 2.3, h = 1.55 }: { x: number; y?: number; w?: number; h?: number }) {
   return (
     <group position={[x, y, 0.05]} scale={[w / 2.3, h / 1.55, 1]}>
       <mesh><planeGeometry args={[2.3, 1.55]} /><meshStandardMaterial color="#262c2d" roughness={0.18} metalness={0.2} /></mesh>
