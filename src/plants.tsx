@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { BufferGeometry, Color, CylinderGeometry, DoubleSide, Float32BufferAttribute, type Material, Vector3 } from "three";
-import { height, HEDGES, TREES } from "../shared/campus.ts";
+import { CRICKET, height, HEDGES, TREES } from "../shared/campus.ts";
 import { dice } from "../shared/plan.ts";
 import { join, Many, type Part, type Place } from "./furniture.tsx";
 import { bark, frond, leafage } from "./paint.ts";
@@ -117,6 +117,20 @@ const hedge: Place[] = HEDGES.flatMap(([x, z, w, d]) => {
   });
 });
 
+/** Creepers and bushes on the rock above the cricket ground: only where it is steep. */
+const creepers: Place[] = (() => {
+  const roll = dice(113);
+  const out: Place[] = [];
+  for (let i = 0; i < 2600 && out.length < 420; i++) {
+    const [a, d] = [roll() * 6.283, 71 + roll() * 26];
+    const [x, z] = [CRICKET.mid.x + Math.sin(a) * d, CRICKET.mid.z + Math.cos(a) * d];
+    const y = height(x, z);
+    if (Math.hypot(height(x + 0.8, z) - y, height(x, z + 0.8) - y) < 0.5 || y < 34) continue;
+    out.push({ x, z, y: y - 0.35, r: i, s: [1.3 + roll() * 1.9, 1.6 + roll() * 1.6, 1.3 + roll() * 1.9], color: ["#5f7d36", "#6f8a3e", "#4e6d31", "#8c8a45"][i % 4] });
+  }
+  return out;
+})();
+
 const at = (kinds: number[], tint?: (kind: number, i: number) => string): Place[] =>
   TREES.map((t, i) => ({ t, i })).filter(({ t }) => kinds.includes(t.kind)).map(({ t, i }) => ({ x: t.x, z: t.z, y: height(t.x, t.z) - 0.08, r: i * 1.7, s: t.s, color: tint?.(t.kind, i) }));
 
@@ -152,6 +166,7 @@ export function Plants() {
       <Many geometry={royal.leaves} at={made.royalLeaves}>{green(blade)}</Many>
       <Many geometry={ball.trunk} at={made.balls}><meshStandardMaterial color="#6f5f4c" roughness={1} /></Many>
       <Many geometry={ball.leaves} at={made.ballLeaves}>{green(leaf)}</Many>
+      <Many geometry={clipped} at={creepers}>{green(leaf)}</Many>
       <Many geometry={clipped} at={hedge}>{green(leaf)}</Many>
       <Many geometry={areca.trunk} at={made.arecas}><meshStandardMaterial color="#8d9a55" roughness={0.8} /></Many>
       <Many geometry={areca.leaves} at={made.arecaLeaves}>{green(blade)}</Many>

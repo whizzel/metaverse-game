@@ -26,7 +26,9 @@ export type Block = {
 export type Building = { id: number; p: P[]; area: number; floors: number; college: boolean; mid: Spot; block?: Block; /** you can look over it */ low?: boolean };
 export const CREDIT = data.credit;
 export const ROADS = data.roads as { w: number; p: P[]; path?: number }[];
-export const FIELDS = data.fields as { id: number; p: P[] }[];
+/** Cuts every corner twice, so a rough outline becomes round. */
+const round = (p: P[]) => [0, 1].reduce((q) => q.flatMap(([x, z], i): P[] => { const [a, b] = q[(i + 1) % q.length]; return [[x * 0.75 + a * 0.25, z * 0.75 + b * 0.25], [x * 0.25 + a * 0.75, z * 0.25 + b * 0.75]]; }), p);
+export const FIELDS = (data.fields as { id: number; p: P[] }[]).map((f) => (f.p.length < 20 ? { ...f, p: round(f.p) } : f));
 export const BORDER = data.border as P[];
 export const GROUND = data.ground;
 export const FLOOR_H = 3.3;
@@ -56,6 +58,15 @@ const FOOD = [31, 84];
 export const BANK = { x: 170.5, z: -295.5, r: -Math.PI / 2 };
 /** Sinhgad Shopping Complex with the Snacks Centre, across the road from C1. */
 export const MART = { x: 133.5, z: -300, w: 25, d: 13, h: 3.5 };
+
+/** Hanuman temple, on the road in front of Dental, with the second ground behind it. */
+export const TEMPLE = { x: 109.5, z: -396, r: -Math.PI / 2 - 0.12 };
+/** Where people watch the sun go down: a railing over the slope at the bend of the road. */
+export const SUNSET = { x: 109.5, z: -309.5, r: -0.8 };
+/** Courts between the white blocks and the cliff, north of the cricket ground. */
+export const COURTS = [{ x: 0, z: -379, w: 15, d: 28 }, { x: 17, z: -379, w: 15, d: 28 }];
+export const POOL = { x: 226, z: -353, w: 11, d: 27, round: { x: 211.5, z: -346, r: 5 } };
+export const SHED = { x: 59, z: -405, r: -0.62, w: 32, d: 9 };
 
 const middle = (p: P[]): Spot => ({ x: p.reduce((s, q) => s + q[0], 0) / p.length, z: p.reduce((s, q) => s + q[1], 0) / p.length });
 
@@ -93,7 +104,9 @@ export const BUILDINGS: Building[] = data.buildings.map((b) => {
   const college = !!known;
   const block = known?.[2];
   // Only a few buildings have their floors on the map. The rest is a guess from the size.
-  return { id: b.id, p, area: b.area, college, block, mid: middle(p), floors: block ? (block.style === "hall" ? 2 : 4) : b.floors ?? (college ? 5 : b.area > 700 ? 4 : b.area > 220 ? 3 : 1 + (b.id % 3)) };
+  // the pink building and the white blocks at the cricket ground are counted on photos
+  const counted = { 360497263: 5, 360291860: 5, 360291901: 5, 360291819: 5, 360291864: 5 }[b.id];
+  return { id: b.id, p, area: b.area, college, block, mid: middle(p), floors: counted ?? (block ? (block.style === "hall" ? 2 : 4) : b.floors ?? (college ? 5 : b.area > 700 ? 4 : b.area > 220 ? 3 : 1 + (b.id % 3))) };
 });
 
 /* ---------- hills ---------- */
@@ -104,6 +117,15 @@ const spline = (t: number) => [(1 - t) ** 3 / 6, (3 * t ** 3 - 6 * t * t + 4) / 
 type Level = { a: P; b: P; half: number; y: number[] };
 const SHOULDER = 1.6; // level this far past the edge of the road
 const SLOPE = 7; // and back to the hill over this distance
+/** Places that are flat, whatever the height data says: a smoothed satellite picture knows no cliffs. `skirt` is how far the slope around it reaches. */
+type Flat = { p: P[]; y: number; skirt: number };
+const rect = (x0: number, z0: number, x1: number, z1: number): P[] => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
+const FLATS = [
+  { p: FIELDS.find((f) => f.id === 218834889)!.p, y: 31, skirt: 11 },
+  { p: rect(-74, -396, 27, -362), y: 32.5, skirt: 9 },
+  { p: FIELDS.find((f) => f.id === 1160822415)!.p, y: 57, skirt: 8 },
+  { p: rect(205, -368, 234, -339), y: 60.8, skirt: 3 },
+].map((f: Flat) => ({ ...f, x0: Math.min(...f.p.map((q) => q[0])) - f.skirt, x1: Math.max(...f.p.map((q) => q[0])) + f.skirt, z0: Math.min(...f.p.map((q) => q[1])) - f.skirt, z1: Math.max(...f.p.map((q) => q[1])) + f.skirt }));
 const levels = new Map<number, Level[]>();
 const LEVEL_CELL = 16;
 const levelKey = (x: number, z: number) => Math.floor(x / LEVEL_CELL) * 4096 + Math.floor(z / LEVEL_CELL);
@@ -127,13 +149,20 @@ for (const b of BUILDINGS) if (b.block) {
   // close to the road the ground is as high as the road, further away it is a terrace in front of the door
   level(b.p[wall], b.p[(wall + 1) % b.p.length], near ? Math.max(3, road.d - road.w / 2) : 6, near ? ([x, z]) => { const n = onto(x, z); return hill(n.x, n.z); } : () => hill(door.x, door.z));
 }
+// the wide tar in front of Dental, as high as the road
+const FRONT = STREETS.find((r) => r.p.some(([x, z]) => Math.hypot(x - 108, z + 326) < 1))!;
+level([113, -330], [101, -400], 7, ([x, z]) => { const n = nearest(FRONT.p, x, z, false); return hill(n.x, n.z); });
+// a level place to stand at the sunset point
+const view = hill(112, -318);
+level([115.3, -308.1], [107.9, -315.2], 3.4, () => view);
 // the garden of the bank, and the shops, are as high as the road between them
 const kerb = hill(152.6, -297);
 level([170.4, -300], [170.4, -291], 7, () => kerb);
 level([MART.x - MART.w / 2, MART.z], [MART.x + MART.w / 2, MART.z], MART.d / 2 + 2, () => kerb);
 /** Has the ground been changed within `gap` of here? */
 export const worked = (x: number, z: number, gap: number) =>
-  (x > 78 - gap && x < 168 + gap && z > -300 - gap && z < -54 + gap) || !!levels.get(levelKey(x, z))?.some((l) => nearest([l.a, l.b], x, z, false).d < l.half + SLOPE + gap);
+  (x > 78 - gap && x < 168 + gap && z > -300 - gap && z < -54 + gap) ||
+  FLATS.some((f) => x > f.x0 - gap && x < f.x1 + gap && z > f.z0 - gap && z < f.z1 + gap && nearest(f.p, x, z).d < f.skirt + gap) || !!levels.get(levelKey(x, z))?.some((l) => nearest([l.a, l.b], x, z, false).d < l.half + SLOPE + gap);
 /** The hill with everything level cut into it. */
 function graded(x: number, z: number) {
   const here = levels.get(levelKey(x, z));
@@ -183,6 +212,15 @@ export function land(x: number, z: number) {
 }
 function smooth(t: number) { return t * t * (3 - 2 * t); }
 function hill(x: number, z: number) {
+  let y = measured(x, z);
+  for (const f of FLATS) {
+    if (x < f.x0 || x > f.x1 || z < f.z0 || z > f.z1) continue;
+    const t = inside(f.p, x, z) ? 0 : nearest(f.p, x, z).d / f.skirt;
+    if (t < 1) y = f.y + (y - f.y) * smooth(t);
+  }
+  return y;
+}
+function measured(x: number, z: number) {
   const fx = Math.max(0, Math.min(nx - 1.001, (x - x0) / S));
   const fz = Math.max(0, Math.min(nz - 1.001, (z - z0) / S));
   const [ix, iz] = [Math.floor(fx), Math.floor(fz)];
@@ -333,6 +371,41 @@ export const HEDGES = [[166.6, -299.4, 3, 0.7], [166.6, -292.2, 2.6, 0.5], [163,
 for (const [x, z, w, d] of HEDGES) solid({ x, z }, 0, [[0, 0, w * 2, d * 2]], true);
 /** Trees clipped into a ball. */
 export const BALLS: Spot[] = [{ x: 162.2, z: -299.2 }, { x: 162.2, z: -292.2 }, { x: 149.6, z: -292.6 }, { x: 149.6, z: -307 }];
+/** Parked cars: along the wall of Dental, and a few on the parking. */
+export const CARS: (Spot & { r: number; look: number })[] = [];
+{
+  const roll = dice(97);
+  const park = (x: number, z: number, r: number) => {
+    CARS.push({ x, z, r, look: Math.floor(roll() * 7) });
+    solid({ x, z }, r, [[0, 0, 1.75, 4]], true);
+  };
+  const [[ax, az], [bx, bz]] = [[91, -384], [105, -317]];
+  const len = Math.hypot(bx - ax, bz - az);
+  const [ex, ez] = [(bx - ax) / len, (bz - az) / len];
+  for (let d = 2.8; d < 62; d += 4.9) if (Math.abs(d - 35.4) > 5 && Math.abs(d - 13.5) > 4 && roll() < 0.85) park(ax + ex * d - ez * -1.9, az + ez * d + ex * -1.9, Math.atan2(ex, ez) + (roll() < 0.4 ? Math.PI : 0));
+  for (const [x, z] of [[131, -262], [134, -262.3], [137.2, -262], [143, -230], [143.2, -226.5], [122, -170], [126, -176], [128.6, -176.3]]) park(x, z, x > 142 ? Math.PI / 2 : roll() * 0.12);
+}
+/** Tar from the wall of Dental to the temple and the trees across the road. */
+export const FORECOURT: P[] = [[93, -384], [105.5, -318], [118, -322], [113, -360], [109, -390], [108, -402], [97, -402]];
+/** The wall around the cricket ground, open towards the road and the courts. */
+export const RING = (() => {
+  const { p } = FIELDS.find((f) => f.id === 218834889)!;
+  const m = middle(p);
+  const out = p.map(([x, z]): P => { const d = Math.hypot(x - m.x, z - m.z); return [x + ((x - m.x) / d) * 3, z + ((z - m.z) / d) * 3]; });
+  return out.flatMap(([ax, az], i) => {
+    const [bx, bz] = out[(i + 1) % out.length];
+    const n = Math.max(1, Math.round(Math.hypot(bx - ax, bz - az) / 3));
+    return Array.from({ length: n }, (_, k) => ({ x: ax + ((bx - ax) * (k + 0.5)) / n, z: az + ((bz - az) * (k + 0.5)) / n, r: Math.atan2(bx - ax, bz - az), long: Math.hypot(bx - ax, bz - az) / n }));
+  }).filter((c) => [[-20, -214], [2, -362]].every(([x, z]) => Math.hypot(c.x - x, c.z - z) > 5));
+})();
+for (const c of RING) solid(c, c.r, [[0, 0, 0.3, c.long]], true);
+/** Solid parts of the temple, from the middle of its front. x is to the left coming out, z out of the front. */
+export const TEMPLE_PARTS = { hall: [0, -1.9, 5, 5.4], stairs: [-3.4, -0.6, 1.8, 2.8], pillar: [-5.9, 0.2, 1.9, 0.6], fence: [8.7, -0.1, 12.4, 0.3] };
+solid(TEMPLE, TEMPLE.r, Object.values(TEMPLE_PARTS));
+solid(SUNSET, SUNSET.r, [[0, 0, 11, 0.25]], true);
+solid(POOL, 0, [[0, 0, POOL.w, POOL.d]], true);
+solid(POOL.round, 0, [[0, 0, 8.4, 8.4]], true);
+solid(SHED, SHED.r, [[0, 0, SHED.w, SHED.d]]);
 solid(MART, 0, [[0, 0, MART.w, MART.d]]);
 /** Concrete benches in front of C1 and C2, looking at the road. */
 export const BENCHES = [-284, -261, -229, -198].map((z) => {
@@ -383,6 +456,7 @@ export const TREES: Tree[] = (() => {
       const up = dx * s + dz * c;
       return up > -10 && up < f.tread * f.levels.length + 2 && Math.abs(dx * c - dz * s) < f.width / 2 + 2.5;
     })) return;
+    if (COURTS.some((c) => Math.abs(c.x - x) < c.w / 2 + 2 && Math.abs(c.z - z) < c.d / 2 + 2) || Math.hypot(TEMPLE.x - 4 - x, TEMPLE.z - z) < 9 || Math.hypot(SUNSET.x - 6 - x, SUNSET.z + 6 - z) < 14 || (x > 203 && x < 236 && z > -370 && z < -337)) return;
     // keep the doors, the bank, the shops and the gate in sight
     if (Math.hypot(BANK.x - 5 - x, BANK.z - z) < 13 || (Math.abs(MART.x - x) < MART.w / 2 + 6 && Math.abs(MART.z - z) < MART.d / 2 + 6)) return;
     if (Math.hypot(GATE.x - x, GATE.z - z) < 15 || NAMES.some(([, , b]) => Math.hypot(b.door.x - x, b.door.z - z) < (b.code?.[0] === "D" ? 25 : view))) return;
@@ -598,6 +672,10 @@ const LANDMARKS: Landmark[] = [
   { ...landmark("Cricket Ground", CRICKET.mid), x: CRICKET.mid.x, z: CRICKET.mid.z + 16, r: Math.PI },
   landmark("Polyhub Foodcourt", food.mid, "cafe"),
   { name: "Parking", at: { x: 130, z: -215 }, x: 144, z: -212, r: -2.1 },
+  { name: "Hanuman Temple", at: TEMPLE, x: 98.5, z: -394.5, r: Math.PI / 2 },
+  { name: "Sunset Point", at: SUNSET, x: 112, z: -312.2, r: SUNSET.r },
+  { name: "Second Ground", at: { x: 151, z: -390 }, x: 150, z: -366, r: Math.PI },
+  { name: "Swimming Pool", at: POOL, x: 216.5, z: -352, r: Math.PI / 2 },
   { name: "Central Bank", at: BANK, x: 160, z: -295.5, r: Math.PI / 2 },
   { name: "Snacks Centre", at: { x: MART.x + MART.w / 2, z: MART.z }, x: 153.6, z: -300, r: -Math.PI / 2 },
   ...STEPS.filter((f) => f.name).map((f) => {
