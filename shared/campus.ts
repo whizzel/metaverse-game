@@ -18,8 +18,10 @@ export type Block = {
   aside?: number;
   /** the best place to see it from, when that isn't just across the road */
   from?: Spot;
+  /** redone closely after a photo. One building at a time. */
+  photo?: boolean;
 };
-export type Building = { id: number; p: P[]; area: number; floors: number; college: boolean; mid: Spot; block?: Block };
+export type Building = { id: number; p: P[]; area: number; floors: number; college: boolean; mid: Spot; block?: Block; /** you can look over it */ low?: boolean };
 export const CREDIT = data.credit;
 export const ROADS = data.roads as { w: number; p: P[]; path?: number }[];
 export const FIELDS = data.fields as { id: number; p: P[] }[];
@@ -33,7 +35,7 @@ const SCOE = "SINHGAD COLLEGE OF ENGINEERING";
 const NAMES: [id: number, name: string, block: Block][] = [
   [360291915, "C1 Electronics & Telecom", { style: "fins", board: SCOE, code: "C-1", depts: ["Electronics & Telecommunication"], door: { x: 166.4, z: -275 }, out: 2.4 }],
   [360291919, "C2 Engineering Sciences", { style: "fins", board: SCOE, code: "C-2", depts: ["Engineering Sciences"], door: { x: 168.8, z: -212 }, out: 2.4 }],
-  [360291923, "C3 Computer & IT", { style: "fins", board: SCOE, code: "C-3", depts: ["Information Technology", "Computer Engineering"], door: { x: 149.4, z: -135 }, out: 2.4, aside: -8, from: { x: 138, z: -153 } }],
+  [360291923, "C3 Computer & IT", { style: "fins", board: SCOE, code: "C-3", depts: ["Information Technology", "Computer Engineering"], door: { x: 149.4, z: -135 }, out: 2.4, aside: -8, from: { x: 144, z: -156 }, photo: true }],
   [360303604, "D1 Civil & Biotech", { style: "fins", board: SCOE, code: "D-1", depts: ["Civil Engineering"], door: { x: 205.45, z: -285 }, out: 3.1 }],
   [360303602, "D2 Mechanical", { style: "fins", board: SCOE, code: "D-2", depts: ["Mechanical Engineering"], door: { x: 215.45, z: -216.7 }, out: 4.9 }],
   [360291921, "Cultural Center", { style: "hall", board: "SINHGAD CULTURAL CENTER", door: { x: 190.7, z: -165.6 }, out: 1.2, from: { x: 209, z: -160 } }],
@@ -59,16 +61,18 @@ export function inside(p: P[], x: number, z: number) {
 }
 /** The closest point on an outline (or a line, when it isn't closed). */
 function nearest(p: P[], x: number, z: number, closed = true) {
-  let best = { x: 0, z: 0, d: Infinity };
+  let [bx, bz, best] = [0, 0, Infinity];
   for (let i = closed ? 0 : 1; i < p.length; i++) {
-    const [ax, az] = p[(i || p.length) - 1];
-    const [bx, bz] = p[i];
-    const [ex, ez] = [bx - ax, bz - az];
-    const t = Math.max(0, Math.min(1, ((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez || 1)));
-    const d = Math.hypot(x - ax - ex * t, z - az - ez * t);
-    if (d < best.d) best = { x: ax + ex * t, z: az + ez * t, d };
+    const a = p[(i || p.length) - 1];
+    const ex = p[i][0] - a[0];
+    const ez = p[i][1] - a[1];
+    const t = Math.max(0, Math.min(1, ((x - a[0]) * ex + (z - a[1]) * ez) / (ex * ex + ez * ez || 1)));
+    const px = a[0] + ex * t;
+    const pz = a[1] + ez * t;
+    const d = (x - px) * (x - px) + (z - pz) * (z - pz); // this runs a lot, and Math.hypot is slow
+    if (d < best) [bx, bz, best] = [px, pz, d];
   }
-  return best;
+  return { x: bx, z: bz, d: Math.sqrt(best) };
 }
 export const edgeNear = (b: Building, s: Spot) => nearest(b.p, s.x, s.z);
 
@@ -87,8 +91,26 @@ export const BUILDINGS: Building[] = data.buildings.map((b) => {
 
 const { x0, z0, step: S, nx, nz, h } = GROUND;
 const spline = (t: number) => [(1 - t) ** 3 / 6, (3 * t ** 3 - 6 * t * t + 4) / 6, (-3 * t ** 3 + 3 * t * t + 3 * t + 1) / 6, t ** 3 / 6];
-/** The bare hill, without the steps built on it. */
+/** The parking across the road from the C blocks, traced from a satellite picture. */
+export const PARKING: P[] = [[121, -274], [142, -272], [148.5, -251], [149, -204], [143.5, -188], [134, -173], [134.5, -145], [129, -137], [127, -86], [105, -82], [96, -91], [110, -120], [113, -172], [125, -186], [119, -199], [110.5, -230], [109, -246], [114, -262]];
+/** Ways through the wall along the road into the parking: opposite the coloured steps and opposite C3. */
+export const ENTRIES: Spot[] = [{ x: 153, z: -247 }, { x: 142, z: -152 }];
+/** The small house with a tiled roof behind the parking. */
+export const HUT = { x: 100, z: -121, r: Math.PI / 2, w: 6, d: 5 };
+const beside7 = ROADS.filter((r) => r.p.some(([x, z]) => x > 40 && x < 175 && z > -320 && z < -40));
+/** The bare hill, without the steps built on it. The parking is a flat shelf cut into it. */
 export function land(x: number, z: number) {
+  if (x < 70 || x > 165 || z < -300 || z > -55) return hill(x, z);
+  const d = inside(PARKING, x, z) ? 0 : Math.max(0, nearest(PARKING, x, z).d - 1.5);
+  if (d > 18) return hill(x, z);
+  const road = d && Math.max(0, Math.min(...beside7.map((r) => nearest(r.p, x, z, false).d - r.w / 2 - 1.5)));
+  const t = d && d / Math.min(18, d + road);
+  // level with the ground near its east side, so it lies a little below the road
+  const east = 140 - 16 * smooth(Math.max(0, Math.min(1, (z + 215) / 110)));
+  return hill(x, z) * smooth(t) + hill(east, z) * (1 - smooth(t));
+}
+const smooth = (t: number) => t * t * (3 - 2 * t);
+function hill(x: number, z: number) {
   const fx = Math.max(0, Math.min(nx - 1.001, (x - x0) / S));
   const fz = Math.max(0, Math.min(nz - 1.001, (z - z0) / S));
   const [ix, iz] = [Math.floor(fx), Math.floor(fz)];
@@ -158,7 +180,7 @@ export function doorway({ p, block }: Building) {
 }
 /** Pillars of a porch, or the front of the stage, measured from the door. */
 export const porch = ({ style, out }: Block) => (style === "ledge" ? [-4.4, -1.8, 1.8, 4.4].map((x) => [x, out - 0.35, 0.5, 0.5]) : style === "hall" ? [[0, 0.6, 18, 1.2]] : []);
-function solid(from: Spot, r: number, parts: number[][]) {
+function solid(from: Spot, r: number, parts: number[][], low = false) {
   const [s, c] = [Math.sin(r), Math.cos(r)];
   for (const [x, z, w, d] of parts) {
     const p = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]): P => {
@@ -166,7 +188,7 @@ function solid(from: Spot, r: number, parts: number[][]) {
       return [from.x + lx * c + lz * s, from.z - lx * s + lz * c];
     });
     const [mid, reach] = [middle(p), Math.hypot(w, d) / 2 + CELL];
-    const b: Building = { id: 0, p, area: 0, floors: 1, college: false, mid };
+    const b: Building = { id: 0, p, area: 0, floors: 1, college: false, mid, low };
     for (let i = Math.floor((mid.x - reach) / CELL); i <= (mid.x + reach) / CELL; i++) for (let j = Math.floor((mid.z - reach) / CELL); j <= (mid.z + reach) / CELL; j++) cell(i * 4096 + j).b.push(b);
   }
 }
@@ -176,20 +198,66 @@ for (const f of STEPS) if (f.walls) {
   solid(f, f.r, [-1, 1].flatMap((s) => [[s * (f.width / 2 + 0.17), long / 2, 0.34, long], [s * 4.1, -0.9, 2.2, 2.2]]));
 }
 for (const b of BUILDINGS) if (b.block) solid(b.block.door, doorway(b).r, porch(b.block));
+/** The low wall between the road and the parking, in pieces of about 3 m. `r` points along it. */
+export const CURB: (Spot & { r: number; long: number })[] = (() => {
+  const p = ROADS.find((r) => r.p[0][0] === 151.7 && r.p[0][1] === -314.5)!.p;
+  const side = p.map(([x, z], i): P => {
+    const [a, b] = [p[Math.max(0, i - 1)], p[Math.min(p.length - 1, i + 1)]];
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    return [x - ((b[1] - a[1]) / len) * 4, z + ((b[0] - a[0]) / len) * 4];
+  });
+  const out = [];
+  for (let i = 1; i < side.length; i++) {
+    const [[ax, az], [bx, bz]] = [side[i - 1], side[i]];
+    const n = Math.max(1, Math.round(Math.hypot(bx - ax, bz - az) / 3));
+    for (let k = 0; k < n; k++) {
+      const [x, z] = [ax + ((bx - ax) * (k + 0.5)) / n, az + ((bz - az) * (k + 0.5)) / n];
+      if (z < -298 || z > -60 || ENTRIES.some((e) => Math.hypot(e.x - x, e.z - z) < 5.5)) continue;
+      out.push({ x, z, r: Math.atan2(bx - ax, bz - az), long: Math.hypot(bx - ax, bz - az) / n });
+    }
+  }
+  return out;
+})();
+for (const c of CURB) solid(c, c.r, [[0, 0, 0.45, c.long]], true);
+/** The painted wall on the far side, open in front of the hut. */
+export const PARAPET = PARKING.slice(10).flatMap(([ax, az], i, side) => {
+  if (!i) return [];
+  const [bx, bz] = side[i - 1];
+  const n = Math.max(1, Math.round(Math.hypot(bx - ax, bz - az) / 3));
+  return Array.from({ length: n }, (_, k) => ({ x: ax + ((bx - ax) * (k + 0.5)) / n, z: az + ((bz - az) * (k + 0.5)) / n, r: Math.atan2(bx - ax, bz - az), long: Math.hypot(bx - ax, bz - az) / n }));
+}).filter((c) => Math.hypot(c.x - 110, c.z + 121) > 4);
+for (const c of PARAPET) solid(c, c.r, [[0, 0, 0.35, c.long]], true);
+solid(HUT, HUT.r, [[0, 0, HUT.w, HUT.d]]);
+/** Rows of parked motorbikes: middle of the row and how many. */
+const ROWS_OF_BIKES = [[119.5, -240, 40], [128, -238, 48], [137, -240, 44], [118.5, -104, 30]];
+export const BIKES = ROWS_OF_BIKES.flatMap(([x, z, n], row) => {
+  solid({ x, z }, 0, [[0, 0, 1.9, n * 0.85]], true);
+  return Array.from({ length: n }, (_, i) => ({ x, z: z + (i - (n - 1) / 2) * 0.85, r: (row % 2 ? 1 : -1) * (Math.PI / 2 + 0.18), look: (i * 7 + row * 3) % 11 })).filter((b) => b.look !== 4);
+});
 const around = (x: number, z: number) => grid.get(key(x, z));
-/** A building at this spot, or a wall within `gap`. */
-export const wallNear = (x: number, z: number, gap: number) => around(x, z)?.b.find((b) => inside(b.p, x, z) || nearest(b.p, x, z).d < gap);
+/** A building at this spot, or a wall within `gap`. Not the low ones. */
+export const wallNear = (x: number, z: number, gap: number) => around(x, z)?.b.find((b) => !b.low && (inside(b.p, x, z) || nearest(b.p, x, z).d < gap));
 export const buildingAt = (x: number, z: number) => around(x, z)?.b.find((b) => inside(b.p, x, z));
 
-const TRUNK = 0.28;
-/** The map has no trees, so these are planted: along the roads, and loosely over open ground. */
-export const TREES: (Spot & { s: number; kind: number })[] = (() => {
+const TRUNK = 0.35;
+/** kind: 0 a wide rain tree, 1 a tall narrow one, 2 a dense dark ficus, 3 a royal palm, 4 a clump of small palms. */
+export type Tree = Spot & { s: number; kind: number };
+/** The map has no trees, so these are planted: along the roads, between the road and the parking, and loosely over open ground. */
+export const TREES: Tree[] = (() => {
   const roll = dice(29);
-  const out: (Spot & { s: number; kind: number })[] = [];
-  const plant = (x: number, z: number, gap: number) => {
+  const out: Tree[] = [];
+  const plant = (x: number, z: number, gap: number, kind = roll() < 0.1 ? 3 : Math.floor(roll() * 3), view = 17, grown = 0) => {
+    if (out.some((t) => Math.hypot(t.x - x, t.z - z) < gap)) return;
     if (!inBounds(x, z) || FIELDS.some((f) => inside(f.p, x, z) || nearest(f.p, x, z).d < 6)) return;
-    if (around(x, z)?.b.some((b) => inside(b.p, x, z) || nearest(b.p, x, z).d < 3.4)) return;
-    if (NAMES.some(([, , b]) => b.from && Math.hypot(b.from.x - x, b.from.z - z) < 12)) return;
+    if (inside(PARKING, x, z) || nearest(PARKING, x, z).d < 0.8 || ENTRIES.some((e) => Math.hypot(e.x - x, e.z - z) < 6)) return;
+    let room = 9;
+    for (const b of around(x, z)?.b ?? []) {
+      const d = inside(b.p, x, z) ? 0 : nearest(b.p, x, z).d;
+      if (d < 1) return;
+      if (!b.low) room = Math.min(room, d);
+    }
+    if (room < 3.4) return;
+    if (NAMES.some(([, , b]) => b.from && Math.hypot(b.from.x - x, b.from.z - z) < (grown && kind < 4 ? 7 : 12))) return;
     if (ROADS.some((r) => nearest(r.p, x, z, false).d < r.w / 2 + 1.6)) return;
     if (STEPS.some((f) => {
       const [dx, dz, s, c] = [x - f.x, z - f.z, Math.sin(f.r), Math.cos(f.r)];
@@ -197,10 +265,18 @@ export const TREES: (Spot & { s: number; kind: number })[] = (() => {
       return up > -10 && up < f.tread * f.levels.length + 2 && Math.abs(dx * c - dz * s) < f.width / 2 + 2.5;
     })) return;
     // keep the doors and the gate in sight
-    if (Math.hypot(GATE.x - x, GATE.z - z) < 15 || NAMES.some(([, , b]) => Math.hypot(b.door.x - x, b.door.z - z) < (b.code?.[0] === "D" ? 25 : 17))) return;
-    if (out.some((t) => Math.hypot(t.x - x, t.z - z) < gap)) return;
-    out.push({ x, z, s: 0.8 + roll() * 0.6, kind: Math.floor(roll() * 3) });
+    if (Math.hypot(GATE.x - x, GATE.z - z) < 15 || NAMES.some(([, , b]) => Math.hypot(b.door.x - x, b.door.z - z) < (b.code?.[0] === "D" ? 25 : view))) return;
+    // next to a building there is less room for the crown
+    out.push({ x, z, s: Math.min(0.85 + grown + roll() * 0.5, kind > 2 ? 9 : 0.35 + room * 0.11), kind });
   };
+  // the green strip under the tall trees, along the wall of the parking
+  CURB.forEach((c, i) => {
+    const [ox, oz] = [-Math.cos(c.r), Math.sin(c.r)];
+    plant(c.x + ox * 2.6, c.z + oz * 2.6, 3, [1, 4, 3, 0, 4, 1][i % 6], 9, 0.3);
+    plant(c.x + ox * 5.4, c.z + oz * 5.4, 4, [4, 2, 4, 1][i % 4], 9, 0.25);
+  });
+  // behind the painted wall: a dark row of ficus, and palms around the hut
+  PARAPET.forEach((c, i) => plant(c.x + Math.cos(c.r) * 3.2, c.z - Math.sin(c.r) * 3.2, 4, Math.hypot(c.x - HUT.x, c.z - HUT.z) < 28 ? [3, 3, 4][i % 3] : [2, 4, 2, 3][i % 4], 17, 0.6));
   for (const r of ROADS)
     for (let i = 1; i < r.p.length; i++) {
       const [[ax, az], [bx, bz]] = [r.p[i - 1], r.p[i]];
@@ -398,6 +474,7 @@ const LANDMARKS: Landmark[] = [
   }),
   { ...landmark("Cricket Ground", CRICKET.mid), x: CRICKET.mid.x, z: CRICKET.mid.z + 16, r: Math.PI },
   landmark("Polyhub Foodcourt", food.mid, "cafe"),
+  { name: "Parking", at: { x: 130, z: -215 }, x: 144, z: -212, r: -2.1 },
   ...STEPS.map((f) => {
     const back = f.walls ? 5.5 : 1;
     return { name: f.name, at: { x: f.x + Math.sin(f.r) * 6, z: f.z + Math.cos(f.r) * 6 }, x: f.x - Math.sin(f.r) * back, z: f.z - Math.cos(f.r) * back, r: f.r };

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { BUILDINGS, buildingAt, campus, GATE, height, land, STEPS, TREES } from "./campus.ts";
+import { BUILDINGS, buildingAt, campus, CURB, ENTRIES, GATE, height, land, PARKING, STEPS, TREES } from "./campus.ts";
 import { cafe, clear, DOOR, free, route, SEATS, step } from "./room.ts";
 
 const SPEED = cafe.walk;
@@ -85,9 +85,16 @@ test("clicking on a building takes you to its wall, without a hitch", () => {
   for (const b of BUILDINGS.filter((b) => b.block)) {
     const from = campus.landmarks.find((l) => l.at === b.mid)!;
     campus.route(from, b.mid); // the first time also checks the squares
-    const t = performance.now();
+    const t = process.cpuUsage(); // not the clock: the computer may be busy with something else
     const end = campus.route(from, b.mid).at(-1)!;
-    assert.ok(performance.now() - t < 60, `${from.name}: ${performance.now() - t} ms`);
+    assert.ok(process.cpuUsage(t).user < 60_000, `${from.name}: ${process.cpuUsage(t).user} µs`);
     assert.ok(campus.free(end.x, end.z) && Math.hypot(end.x - b.mid.x, end.z - b.mid.z) < 45, from.name);
   }
+});
+
+test("the parking is flat, and you get in through the gaps in the wall", () => {
+  for (const [x, z] of PARKING.slice(2, 5)) assert.ok(Math.abs(height(x - 6, z) - height(x - 14, z)) < 0.05);
+  for (const e of ENTRIES) assert.ok(campus.clear({ x: e.x + 4, z: e.z }, { x: e.x - 6, z: e.z }), `${e.z}`);
+  for (const c of CURB) assert.ok(!campus.free(c.x, c.z));
+  assert.ok(!TREES.some((t) => t.x > 125 && t.x < 140 && t.z > -260 && t.z < -200));
 });
