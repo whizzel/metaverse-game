@@ -9,6 +9,8 @@ import { join, Many, type Part, type Place } from "./furniture.tsx";
 import { boards, concrete, facade, gateBoard, gravel, grit, nameBoard, SKIN, stageDoor } from "./paint.ts";
 import { Bank, Gate, Marathi, Mart } from "./fronts.tsx";
 import { Avenue } from "./avenue.tsx";
+import { Cars } from "./cars.tsx";
+import { North } from "./north.tsx";
 import { Parking } from "./parking.tsx";
 import { type Place as Named, sees } from "./sight.ts";
 import { Plants } from "./plants.tsx";
@@ -53,7 +55,7 @@ const COARSE = 6;
 /** The ground in squares of 6 metres, and of 1.5 where a road or a shelf is cut into it. */
 function hills() {
   const [at, uv, colors, index]: number[][] = [[], [], [], []];
-  const [grass, dry, earth, town, c] = ["#7f9a4c", "#b3a764", "#b98d5e", "#b9aa8d", "#fff"].map((v) => new Color(v));
+  const [rock, grass, dry, earth, town, c] = ["#8f755a", "#7f9a4c", "#b3a764", "#b98d5e", "#b9aa8d", "#fff"].map((v) => new Color(v));
   const made = new Map<number, number>();
   const corner = (i: number, j: number) => {
     const k = i * 4096 + j;
@@ -61,7 +63,11 @@ function hills() {
     const [x, z] = [GROUND.x0 + (i * COARSE) / 4, GROUND.z0 + (j * COARSE) / 4];
     c.copy(grass).lerp(dry, Math.max(0, Math.min(1, 0.45 + wave(x, z) * 0.6))).lerp(earth, Math.max(0, wave(z * 1.7, x * 1.3) - 0.35) * 0.9);
     if (!inBounds(x, z)) c.lerp(town, 0.65);
-    at.push(x, land(x, z), z);
+    const y = land(x, z);
+    // where it is too steep for grass, the rock shows
+    const steep = i % 4 && j % 4 || worked(x, z, 0) ? Math.hypot(land(x + 0.7, z) - y, land(x, z + 0.7) - y) / 0.7 : 0;
+    if (steep > 0.6) c.lerp(rock.clone().multiplyScalar(0.72 + 0.5 * Math.abs(Math.sin(y * 1.9 + Math.sin(x * 0.7 + z * 0.4) * 1.6))), Math.min(1, (steep - 0.6) * 2.6) * (0.7 + 0.3 * Math.abs(wave(x * 6, z * 6))));
+    at.push(x, y, z);
     uv.push((x - GROUND.x0) / W, (z - GROUND.z0) / D); // the picture is stretched over all of the ground
     colors.push(c.r, c.g, c.b);
     made.set(k, made.size);
@@ -108,7 +114,7 @@ function strips(wider: number, lift: number, color: (path: boolean) => string) {
       const [ex, ez] = [(x - px) / len, (z - pz) / len];
       const n = Math.ceil(len / 1.5);
       const p = (d: number, side: number) => on(px + ex * d - ez * side, pz + ez * d + ex * side);
-      for (let k = 0; k < n; k++) for (const [from, to] of [[-half, 0], [0, half]]) pile.quad(p((k * len) / n, to), p(((k + 1) * len) / n, to), p(((k + 1) * len) / n, from), p((k * len) / n, from), tint);
+      for (let k = 0; k < n; k++) for (const [from, to] of [[-half, -half / 2], [-half / 2, 0], [0, half / 2], [half / 2, half]]) pile.quad(p((k * len) / n, to), p(((k + 1) * len) / n, to), p(((k + 1) * len) / n, from), p((k * len) / n, from), tint);
     });
   }
   return pile.done();
@@ -124,7 +130,7 @@ function lawns() {
     };
     const rings = 16;
     for (let i = 0; i < rings; i++) {
-      const tint = new Color(f.id !== CRICKET.id ? "#b98f61" : i === rings - 1 ? "#a7b06a" : i % 2 ? "#6f9a45" : "#7ba84d");
+      const tint = new Color(f.id !== CRICKET.id ? "#b98f61" : i === rings - 1 ? "#a99f62" : i % 2 ? "#8a994a" : "#93a251");
       f.p.forEach((q, j) => {
         const next = f.p[(j + 1) % f.p.length];
         pile.quad(at(next, i / rings), at(q, i / rings), at(q, (i + 1) / rings), at(next, (i + 1) / rings), tint);
@@ -189,11 +195,12 @@ const hedge = join([[new IcosahedronGeometry(1.15, 2).scale(1, 0.6, 1), 0, 1.05,
 /* ---------- buildings ---------- */
 
 const PAINT = ["#ecd9b6", "#e8c9a4", "#dfe0cf", "#f0e3cb", "#d9b79a", "#cfd6cb", "#e6bfae", "#efe6d6", "#c9d4da", "#e9d58f"];
+const OWN: Record<number, string> = { 360497263: "#dd9f8c", 360291860: "#e9ebec", 360291901: "#e9ebec", 360291819: "#e9ebec", 360291864: "#e9ebec" };
 const BAY = 3.4;
 const RIM = 0.9; // the low wall around a flat roof
 
 
-const [WHITE, SLAB, FIN, STAIN, TILE, DARK, FRAME, PIER] = ["#efece4", "#cfcabd", "#dedad0", "#b9b1a1", "#5b4238", "#8a7d6a", "#7f8a92", "#eee3b4"].map((c) => new Color(c));
+const [WHITE, SLAB, FIN, STAIN, TILE, DARK, FRAME, PIER] = ["#efece4", "#cfcabd", "#dedad0", "#b9b1a1", "#5b4238", "#8a7d6a", "#6c7278", "#ecdc9a"].map((c) => new Color(c));
 const GLASS = [48 / 256, 72 / 256, 208 / 256, 194 / 256]; // the window in the facade picture
 
 /** One wall of a building we have photos of. */
@@ -213,7 +220,8 @@ function blockWall(b: Building, [ax, az]: number[], [bx, bz]: number[], walls: P
     plain.quad(at(d1, out, y0), at(d1, 0, y0), at(d1, 0, y1), at(d1, out, y1), c);
   };
   const tiled = style === "fins" && code?.[0] !== "D"; // brown tiles along the roof
-  flat(0, len, base - 14, base + 0.7, 0, STAIN);
+  const back = style === "framed" && len < 40; // the curved side of Dental, which goes on down the cliff
+  flat(0, len, base - 14, base + 0.7, 0, back ? WHITE : STAIN);
   flat(0, len, base + 0.7, top + (tiled ? 0.55 : RIM), 0, WHITE);
   if (tiled) {
     plain.quad(at(0, 0.95, top), at(len, 0.95, top), at(len, 0, top + 0.6), at(0, 0, top + 0.6), TILE);
@@ -232,13 +240,15 @@ function blockWall(b: Building, [ax, az]: number[], [bx, bz]: number[], walls: P
       const [l, r] = [d + w / 2 - 1.05, d + w / 2 + 1.05];
       for (let f = 0; f < b.floors; f++) {
         const y = base + f * BLOCK_H + 0.9;
-        const at = here && !f && mid > d && mid < d + w;
-        if (at) continue;
+        const door = here && !f && mid > d && mid < d + w;
+        const wz = at(d + w / 2, 0, 0)[2];
+        // the post office below, a wall of pierced blocks at the end
+        if (door || wz < -376 || (!f && wz > -374.2 && wz < -367.4)) continue;
         flat(l, r, y, y + 1.6, 0.03, WHITE, walls, GLASS);
-        box(l - 0.12, r + 0.12, y - 0.12, y, 0.55, FRAME);
-        box(l - 0.12, r + 0.12, y + 1.6, y + 1.72, 0.55, FRAME);
-        box(l - 0.12, l, y, y + 1.6, 0.55, FRAME);
-        box(r, r + 0.12, y, y + 1.6, 0.55, FRAME);
+        box(l - 0.2, r + 0.2, y - 0.2, y, 0.95, FRAME);
+        box(l - 0.2, r + 0.2, y + 1.6, y + 1.8, 0.95, FRAME);
+        box(l - 0.2, l, y, y + 1.6, 0.95, FRAME);
+        box(r, r + 0.2, y, y + 1.6, 0.95, FRAME);
         flat(l + 0.2, r - 0.2, y + 2.2, y + 2.36, 0.03, DARK);
       }
     }
@@ -254,7 +264,7 @@ function blockWall(b: Building, [ax, az]: number[], [bx, bz]: number[], walls: P
   if (style !== "fins") {
     // plain windows, and a ledge that runs the whole wall
     const n = Math.round(len / BAY);
-    for (let f = 0; f < b.floors; f++) {
+    for (let f = back ? -3 : 0; f < b.floors; f++) {
       const y = base + f * BLOCK_H + 1;
       box(0, len, y + 1.75, y + 1.9, 0.55, SLAB);
       for (let i = 0; i < n; i++) {
@@ -371,7 +381,7 @@ function blocks() {
   const plain = new Pile(); // roofs, ledges, plinths
   const photo = new Pile();
   for (const b of BUILDINGS) {
-    const tint = new Color(b.college ? "#efdcb8" : PAINT[b.id % PAINT.length]);
+    const tint = new Color(b.college ? "#efdcb8" : OWN[b.id] ?? PAINT[b.id % PAINT.length]);
     const trim = b.college ? new Color("#a4472f") : tint.clone().multiplyScalar(0.72);
     const roof = new Color("#b9ada0");
     const top = roofOf(b);
@@ -463,6 +473,8 @@ export function Campus({ onWalk }: { onWalk: (e: ThreeEvent<MouseEvent>) => void
       <Many geometry={hedge} at={beds}><meshStandardMaterial color="#a9b93a" roughness={1} flatShading /></Many>
       <Bank />
       <Mart />
+      <North stones={stones} />
+      <Cars />
       <Wicket />
       <MainGate />
       <Boards />

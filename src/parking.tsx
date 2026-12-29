@@ -7,18 +7,18 @@ import { join, Many, type Part, type Place } from "./furniture.tsx";
 
 /** The parking across the road from the C blocks: gravel, low walls, a fence, bikes and the small house. */
 
-function gravel() {
+export function gravel(outline: number[][], color: string, lift: number, fine: number) {
   const pile = new Pile();
-  const tint = new Color("#6d6a67");
-  const on = (v: Vector2) => [v.x, height(v.x, v.y) + 0.05, v.y];
+  const tint = new Color(color);
+  const on = (v: Vector2) => [v.x, height(v.x, v.y) + lift, v.y];
   // cut into small pieces, so it follows the ground
   const cut = (a: Vector2, b: Vector2, c: Vector2, left: number) => {
     if (!left) return pile.tri(on(c), on(b), on(a), tint);
     const [d, e, f] = [[a, b], [b, c], [c, a]].map(([p, q]) => p.clone().add(q).multiplyScalar(0.5));
     for (const t of [[a, d, f], [d, b, e], [f, e, c], [d, e, f]]) cut(t[0], t[1], t[2], left - 1);
   };
-  const p = PARKING.map(([x, z]) => new Vector2(x, z));
-  for (const [i, j, k] of ShapeUtils.triangulateShape(p, [])) cut(p[i], p[j], p[k], 4);
+  const p = outline.map(([x, z]) => new Vector2(x, z));
+  for (const [i, j, k] of ShapeUtils.triangulateShape(p, [])) cut(p[i], p[j], p[k], fine);
   return world(pile.done());
 }
 
@@ -95,7 +95,7 @@ const flake = new CircleGeometry(0.05, 6).scale(1.3, 0.6, 1).rotateX(-Math.PI / 
 const [CREAM, STONE, GRANITE, PALE] = ["#dfe0b4", "#a9a49a", "#c4c1ba", "#d7d8bd"].map((c) => new Color(c));
 
 export function Parking({ stones, skin }: { stones: CanvasTexture; skin: CanvasTexture }) {
-  const made = useMemo(() => ({ floor: gravel(), curb: wall(CURB, 0.2, 0.5, 0.05, STONE, GRANITE), parapet: wall(PARAPET, 0.14, 0.62, 0.02, CREAM, PALE), fence: fence(), ledge: wall(LEDGE, 0.16, 0.5, 0.05, CREAM, GRANITE) }), []);
+  const made = useMemo(() => ({ floor: gravel(PARKING, "#6d6a67", 0.05, 4), curb: wall(CURB, 0.2, 0.5, 0.05, STONE, GRANITE), parapet: wall(PARAPET, 0.14, 0.62, 0.02, CREAM, PALE), fence: fence(), ledge: wall(LEDGE, 0.16, 0.5, 0.05, CREAM, GRANITE) }), []);
   const y = height(HUT.x, HUT.z);
   return (
     <>

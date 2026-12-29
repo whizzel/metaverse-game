@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { AVENUE, BANK, buildingAt, BUILDINGS, campus, CURB, ENTRIES, GATE, height, inBounds, land, PARKING, ROADS, roofOf, STEPS, TREES } from "./campus.ts";
+import { AVENUE, BANK, buildingAt, BUILDINGS, campus, CRICKET, CURB, ENTRIES, GATE, height, inBounds, land, PARKING, ROADS, roofOf, STEPS, TREES } from "./campus.ts";
 import { sees } from "../src/sight.ts";
 import { cafe, clear, DOOR, free, route, SEATS, step } from "./room.ts";
 
@@ -130,4 +130,10 @@ test("three steps lead from the parking to C3, and a path to the bank", () => {
   const up = STEPS.find((f) => !f.name)!;
   assert.equal(new Set(up.levels.map((y) => y.toFixed(3))).size, 3);
   assert.ok(campus.clear({ x: 158, z: BANK.z }, { x: BANK.x - 1.2, z: BANK.z }));
+});
+
+test("the cricket ground is flat, with the rock of Dental above it", () => {
+  const { x, z } = CRICKET.mid;
+  for (let a = 0; a < 6; a++) assert.ok(Math.abs(height(x + Math.sin(a) * 55, z + Math.cos(a) * 55) - height(x, z)) < 0.05, `${a}`);
+  assert.ok(height(66, -350) - height(x, z) > 15);
 });

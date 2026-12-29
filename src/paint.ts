@@ -458,3 +458,20 @@ export const stripes = () =>
       c.fillRect(i * 16, 0, 16, 32);
     }
   });
+/** Blocks with a hole in the middle, four by four. */
+export const pierced = () => {
+  const t = sheet(128, 128, (c) => {
+    c.fillStyle = "#83888c";
+    c.fillRect(0, 0, 128, 128);
+    for (let i = 0; i < 16; i++) {
+      const [x, y] = [(i % 4) * 32, Math.floor(i / 4) * 32];
+      c.fillStyle = "#6a6f73";
+      c.fillRect(x, y, 32, 2);
+      c.fillRect(x, y, 2, 32);
+      c.fillStyle = "#1f2224";
+      c.fillRect(x + 9, y + 9, 15, 15);
+    }
+  });
+  t.wrapS = t.wrapT = RepeatWrapping;
+  return t;
+};
