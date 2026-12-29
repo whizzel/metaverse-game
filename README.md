@@ -1,6 +1,6 @@
 # Campus Walk
 
-The Vadgaon campus of Sinhgad College of Engineering, Pune, as a 3D world you walk around in with other people. Run up the hill, meet at the cricket ground, or sit down in the canteen. Only people near you can hear you.
+The Vadgaon campus of Sinhgad College of Engineering, Pune, as a 3D world you walk around in with other people. Run up the hill, meet at the cricket ground, or sit down in the food court. Only people near you can hear you.
 
 Made by a student. This is not an official project of the college.
 
@@ -23,19 +23,21 @@ For the real thing: `npm run build`, then `npm start`. One Node process serves t
 | Run | Hold Shift. Long clicks run by themselves |
 | Map | M, then pick a place to jump there |
 | Talk | Enter, type, Enter |
-| Sit | Click a chair in the canteen |
+| Sit | Click a chair in the food court |
 | Look around | Drag. Scroll or pinch to zoom |
 | Private campus | Add `?room=any-name` to the address |
 
 ## What is real and what is not
 
-Roads, building outlines, the cricket ground and the hills are real, from OpenStreetMap and satellite height data. The map does not know how buildings look, so colours, windows and most floor counts are made up, and so is every tree. The canteen is a guess too: the map only has a "Sinhgad Canteen Road".
+Roads, building outlines, the cricket ground and the hills are real, from OpenStreetMap and satellite height data. The five blocks of the engineering college (C1, C2, C3, D1, D2) are modelled after photos: the rows of concrete window boxes, the slab over the door and the boards.
+
+Everything else about how things look is made up: other buildings, most floor counts and every tree. The main gate stands where the map has a public gate on Sinhgad Institute Road, but its design is made up too.
 
 To fix a road or a building, correct it on [OpenStreetMap](https://www.openstreetmap.org/way/700552485) and run `node scripts/build-campus.mjs`. Names of places are at the top of `shared/campus.ts`.
 
 ## How it works
 
-- **`shared/`** holds the two places, the campus and the canteen: what is solid, how high the ground is, and how to find a way around things. The browser and the server run the same files, so they never disagree about where a wall is.
+- **`shared/`** holds the two places, the campus and the café in the food court: what is solid, how high the ground is, and how to find a way around things. The browser and the server run the same files, so they never disagree about where a wall is.
 - **`server/place.ts`** is one place with people in it. Your browser moves you right away and tells the server 15 times a second. The server checks every step: how far you could have got in that time, and whether something was in the way. If a step is impossible it puts you back.
 - **You only get what you can see.** People within 90 metres are sent 15 times a second. Everyone else is a dot on the map, sent once a second. Chat goes to people within 4 metres and never reaches another browser.
 - **`src/game.ts`** is the connection and everything that moves. Others are drawn 130 ms late, gliding between updates, so they walk smoothly on an uneven network. If your connection drops, you come back to the same spot within a minute.
@@ -49,4 +51,4 @@ A campus holds 150 people and draws the nearest 30. Everything lives in the memo
 
 ## Credits
 
-Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under the Open Database License. `shared/campus.json` is made from it and is under the same licence. Heights: Copernicus DEM GLO-90 through [Open-Meteo](https://open-meteo.com/). Built with React Three Fiber, `ws` and TypeScript. Fonts: Rozha One and Hanken Grotesk.
+Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under the Open Database License. `shared/campus.json` is made from it and is under the same licence. Heights: Copernicus DEM GLO-90 through [Open-Meteo](https://open-meteo.com/). The college blocks were modelled by looking at [photos by DesiBoy101](https://commons.wikimedia.org/wiki/Category:Sinhgad_College_of_Engineering) on Wikimedia Commons (CC BY 4.0); no photo is included. Built with React Three Fiber, `ws` and TypeScript. Fonts: Rozha One and Hanken Grotesk.
