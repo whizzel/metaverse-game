@@ -5,7 +5,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { COATS, COUNTER, HALF, PLANTS, RADIO, SEATS, SHELVES, TABLE_R, TABLES } from "../shared/room.ts";
 import { clockFace, menu, notice, planks, signboard, softShadow, street } from "./paint.ts";
 
-type Place = { x: number; y?: number; z: number; r?: number; s?: number | [number, number, number]; color?: string };
+export type Place = { x: number; y?: number; z: number; r?: number; s?: number | [number, number, number]; color?: string };
 const TEAK = "#6a3a22";
 const DARK = "#3a1d11";
 const BRASS = "#c79a45";
@@ -14,7 +14,7 @@ const WALL = "#a9c4ab";
 const H = 3.7;
 
 /** The same thing in many places, drawn in one go. */
-function Many({ geometry, at, children, shadow = true, onClick, onHover }: { geometry: BufferGeometry; at: Place[]; children: ReactNode; shadow?: boolean; onClick?: (i: number, e: ThreeEvent<MouseEvent>) => void; onHover?: (i: number) => void }) {
+export function Many({ geometry, at, children, shadow = true, onClick, onHover }: { geometry: BufferGeometry; at: Place[]; children: ReactNode; shadow?: boolean; onClick?: (i: number, e: ThreeEvent<MouseEvent>) => void; onHover?: (i: number) => void }) {
   const ref = useRef<InstancedMesh>(null);
   useLayoutEffect(() => {
     const o = new Object3D();
@@ -47,8 +47,8 @@ function Many({ geometry, at, children, shadow = true, onClick, onHover }: { geo
   );
 }
 
-type Part = [BufferGeometry, x: number, y: number, z: number, rx?: number, ry?: number, rz?: number];
-const join = (parts: Part[]) =>
+export type Part = [BufferGeometry, x: number, y: number, z: number, rx?: number, ry?: number, rz?: number];
+export const join = (parts: Part[]) =>
   mergeGeometries(
     parts.map(([g, x, y, z, rx = 0, ry = 0, rz = 0]) => {
       const o = new Object3D();
@@ -121,7 +121,7 @@ const patches: Place[] = [
   { x: SHELVES.x, z: SHELVES.z, y: 0.004, s: [SHELVES.w + 1.2, 1, SHELVES.d + 0.9] },
   { x: RADIO.x, z: RADIO.z, y: 0.004, s: [RADIO.w + 0.8, 1, RADIO.d + 0.7] },
 ];
-export function Grounding() {
+function Grounding() {
   const map = useMemo(softShadow, []);
   return <Many geometry={flat} at={patches} shadow={false}><meshBasicMaterial map={map} transparent depthWrite={false} polygonOffset polygonOffsetFactor={-2} /></Many>;
 }
@@ -221,7 +221,7 @@ const LEFT = { point: [-HALF.x, 0, 0], inward: [1, 0, 0] } as typeof BACK;
 const RIGHT = { point: [HALF.x, 0, 0], inward: [-1, 0, 0] } as typeof BACK;
 const CEILING = { point: [0, H, 0], inward: [0, -1, 0] } as typeof BACK;
 
-export function Walls() {
+function Walls() {
   const [outside, sign, rules, today] = useMemo(() => [street(), signboard(), notice(), menu()], []);
   const paint = <meshStandardMaterial color={WALL} roughness={0.92} />;
   return (
@@ -354,7 +354,7 @@ function Shelves() {
   );
 }
 
-export function Counter() {
+function Counter() {
   const map = useMemo(() => {
     const t = planks();
     t.repeat.set(8, 1);
@@ -395,7 +395,7 @@ const leaf = (() => {
 })();
 const leaves = join(Array.from({ length: 17 }, (_, i): Part => [leaf.clone(), 0, 0.4 + (i % 4) * 0.07, 0, 0.15 + (i % 5) * 0.24, i * 2.4, 0]));
 
-export function Extras() {
+function Extras() {
   return (
     <group>
       <Many geometry={leaves} at={PLANTS.map((p, i) => ({ ...p, r: i }))}><meshStandardMaterial color="#3f6b41" roughness={0.6} /></Many>
@@ -420,5 +420,16 @@ export function Extras() {
         </group>
       </group>
     </group>
+  );
+}
+
+export function Cafe() {
+  return (
+    <>
+      <Grounding />
+      <Walls />
+      <Counter />
+      <Extras />
+    </>
   );
 }

@@ -1,4 +1,5 @@
 import { CanvasTexture, RepeatWrapping, SRGBColorSpace } from "three";
+import { dice } from "../shared/plan.ts";
 
 /** Everything printed or painted in the room is drawn here, so there are no picture files. */
 
@@ -18,11 +19,6 @@ function sheet(w: number, h: number, draw: (c: CanvasRenderingContext2D) => void
   t.colorSpace = SRGBColorSpace;
   t.anisotropy = 8;
   return t;
-}
-
-/** Always the same "random" numbers, so the floor looks the same on every visit. */
-function dice(seed: number) {
-  return () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
 }
 
 export const floor = () => {
@@ -184,3 +180,53 @@ export const softShadow = () =>
     c.fillStyle = g;
     c.fillRect(0, 0, 128, 128);
   });
+
+/* ---------- outside ---------- */
+
+/** One bay of a building: a window on one floor. White walls, so every building can have its own colour. */
+export const facade = () => {
+  const t = sheet(256, 256, (c) => {
+    c.fillStyle = "#fff";
+    c.fillRect(0, 0, 256, 256);
+    c.fillStyle = "rgb(60 40 30 / .16)";
+    c.fillRect(0, 238, 256, 18); // floor line
+    c.fillRect(0, 0, 9, 256); // pillar
+    c.fillRect(247, 0, 9, 256);
+    c.fillStyle = "rgb(40 25 20 / .3)";
+    c.fillRect(44, 48, 168, 22); // shade under the ledge
+    c.fillStyle = "#f4f1ea";
+    c.fillRect(48, 62, 160, 122);
+    const glass = c.createLinearGradient(48, 62, 208, 184);
+    glass.addColorStop(0, "#31444e");
+    glass.addColorStop(0.55, "#5d7a86");
+    glass.addColorStop(1, "#2b3b44");
+    c.fillStyle = glass;
+    for (const x of [56, 107, 158]) c.fillRect(x, 70, 43, 106);
+    c.fillStyle = "#f4f1ea";
+    c.fillRect(48, 104, 160, 6);
+    c.fillStyle = "rgb(60 40 30 / .35)";
+    c.fillRect(40, 184, 176, 9); // sill
+    const rain = c.createLinearGradient(0, 193, 0, 238);
+    rain.addColorStop(0, "rgb(70 50 40 / .14)");
+    rain.addColorStop(1, "rgb(70 50 40 / 0)");
+    c.fillStyle = rain;
+    c.fillRect(48, 193, 160, 45);
+  });
+  t.wrapS = t.wrapT = RepeatWrapping;
+  return t;
+};
+
+/** Specks of grass and grit, multiplied over the ground so it isn't flat up close. */
+export const grit = () => {
+  const roll = dice(5);
+  const t = sheet(512, 512, (c) => {
+    c.fillStyle = "#e6e6e6";
+    c.fillRect(0, 0, 512, 512);
+    for (let i = 0; i < 9000; i++) {
+      c.fillStyle = `hsl(${40 + roll() * 60} 14% ${62 + roll() * 38}% / .55)`;
+      c.fillRect(roll() * 512, roll() * 512, 1 + roll() * 2, 2 + roll() * 5);
+    }
+  });
+  t.wrapS = t.wrapT = RepeatWrapping;
+  return t;
+};
