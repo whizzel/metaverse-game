@@ -240,24 +240,48 @@ const board = (w: number, h: number, back: string, draw: (c: CanvasRenderingCont
     c.textBaseline = "middle";
     draw(c);
   });
-export const nameBoard = () =>
-  board(2048, 256, "#e3e5e6", (c) => {
-    c.fillStyle = BLUE;
-    c.font = `800 136px ${TEXT}`;
-    c.fillText("SINHGAD COLLEGE OF ENGINEERING", 1024, 134, 1940);
+export const nameBoard = (name: string, back?: string, side = false) =>
+  board(side ? 648 : 2048, 256, back ?? "#d5dadd", (c) => {
+    c.fillStyle = back ? "#fff" : BLUE;
+    c.font = `800 ${side ? 84 : 136}px ${TEXT}`;
+    const words = name.split(" ");
+    if (side) [words.slice(0, 3), words.slice(3)].forEach((l, i) => c.fillText(l.join(" "), 324, 80 + i * 100, 600));
+    else c.fillText(name, 1024, 134, 1940);
   });
-export const boards = (code: string, dept: string) =>
-  board(1104, 192, "#c3cacc", (c) => {
+export const boards = (code: string, depts: string[]) =>
+  board(240 + 864 * depts.length, 192, "#c3cacc", (c) => {
     c.fillStyle = "#14234f";
     c.fillRect(0, 0, 210, 192);
     c.fillStyle = "#fff";
     c.font = `800 92px ${TEXT}`;
     c.fillText(code, 105, 100);
     c.fillStyle = "#14234f";
-    c.font = `750 46px ${TEXT}`;
-    c.fillText("DEPARTMENT OF", 657, 62);
-    c.font = `750 56px ${TEXT}`;
-    c.fillText(dept.toUpperCase(), 657, 130, 850);
+    depts.forEach((dept, i) => {
+      const x = 657 + i * 864;
+      if (i) c.fillRect(x - 436, 0, 6, 192);
+      c.font = `750 46px ${TEXT}`;
+      c.fillText("DEPARTMENT OF", x, 62);
+      c.font = `750 56px ${TEXT}`;
+      c.fillText(dept.toUpperCase(), x, 130, 820);
+    });
+  });
+/** The big folding doors of the stage, with the name above them. */
+export const stageDoor = () =>
+  board(1440, 640, "#b4b8bd", (c) => {
+    c.fillStyle = "#c0282a";
+    c.font = `750 34px ${TEXT}`;
+    c.fillText("SINHGAD TECHNICAL EDUCATION SOCIETY'S", 720, 40);
+    c.font = `850 78px ${TEXT}`;
+    c.fillText("SINHGAD CULTURAL CENTER", 720, 104);
+    c.fillStyle = "#c5c8cc";
+    c.fillRect(40, 170, 1360, 470);
+    c.strokeStyle = "#33373b";
+    c.lineWidth = 5;
+    for (let i = 0; i <= 10; i++) c.strokeRect(40 + i * 136, 170, 0.1, 470);
+    for (let i = 0; i <= 4; i++) c.strokeRect(40, 170 + i * 117, 1360, 0.1);
+    c.lineWidth = 12;
+    c.strokeRect(40, 170, 1360, 480);
+    c.strokeRect(720, 170, 0.1, 470);
   });
 export const gateBoard = () =>
   board(2048, 242, "#efece4", (c) => {

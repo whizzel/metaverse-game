@@ -1,12 +1,12 @@
 import { Html } from "@react-three/drei";
 import { type ThreeEvent, useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
-import { BackSide, BufferGeometry, Color, ConeGeometry, CylinderGeometry, type DirectionalLight, DoubleSide, Float32BufferAttribute, IcosahedronGeometry, PlaneGeometry, ShaderMaterial, ShapeUtils, Vector2 } from "three";
-import { BUILDINGS, type Building, CRICKET, edgeNear, FIELDS, FLOOR_H, GATE, GATE_PARTS, GROUND, height, inBounds, ROADS, TREES } from "../shared/campus.ts";
+import { BackSide, BufferGeometry, Color, ConeGeometry, CylinderGeometry, type DirectionalLight, DoubleSide, ExtrudeGeometry, Float32BufferAttribute, IcosahedronGeometry, PlaneGeometry, ShaderMaterial, Shape, ShapeUtils, Vector2 } from "three";
+import { BUILDINGS, type Building, CRICKET, doorway, edgeNear, FIELDS, FLOOR_H, GATE, GATE_PARTS, GROUND, height, inBounds, porch, ROADS, TREES } from "../shared/campus.ts";
 import { dice, type Spot } from "../shared/plan.ts";
 import { type Guest, game, plan, useGame } from "./game.ts";
 import { join, Many, type Part, type Place } from "./furniture.tsx";
-import { boards, facade, gateBoard, grit, nameBoard } from "./paint.ts";
+import { boards, facade, gateBoard, grit, nameBoard, stageDoor } from "./paint.ts";
 
 export const HAZE = "#cfdfe2";
 
@@ -115,12 +115,12 @@ const BLOCK_H = 3.8; // floors of the college blocks are taller
 const baseOf = (b: Building) => (b.block ? height(b.block.door.x, b.block.door.z) + 0.08 : Math.min(...b.p.map(([x, z]) => height(x, z))) + 0.4);
 export const roofOf = (b: Building) => baseOf(b) + b.floors * (b.block ? BLOCK_H : FLOOR_H);
 
-const [WHITE, SLAB, FIN, STAIN, TILE, DARK] = ["#efece4", "#cfcabd", "#dedad0", "#b9b1a1", "#5b4238", "#8a7d6a"].map((c) => new Color(c));
+const [WHITE, SLAB, FIN, STAIN, TILE, DARK, FRAME, PIER] = ["#efece4", "#cfcabd", "#dedad0", "#b9b1a1", "#5b4238", "#8a7d6a", "#7f8a92", "#eee3b4"].map((c) => new Color(c));
 const GLASS = [48 / 256, 72 / 256, 208 / 256, 194 / 256]; // the window in the facade picture
 
-/** One wall of a college block, after photos of the real ones: rows of deep concrete boxes with a window in each. */
+/** One wall of a building we have photos of. */
 function blockWall(b: Building, [ax, az]: number[], [bx, bz]: number[], walls: Pile, plain: Pile) {
-  const { code, door, out: slab } = b.block!;
+  const { style, code, door, out: slab } = b.block!;
   const base = baseOf(b);
   const top = roofOf(b);
   const len = Math.hypot(bx - ax, bz - az);
@@ -134,7 +134,7 @@ function blockWall(b: Building, [ax, az]: number[], [bx, bz]: number[], walls: P
     plain.quad(at(d0, 0, y0), at(d0, out, y0), at(d0, out, y1), at(d0, 0, y1), c);
     plain.quad(at(d1, out, y0), at(d1, 0, y0), at(d1, 0, y1), at(d1, out, y1), c);
   };
-  const tiled = code[0] === "C"; // only these have the brown tiles along the roof
+  const tiled = style === "fins" && code?.[0] !== "D"; // brown tiles along the roof
   flat(0, len, base - 14, base + 0.7, 0, STAIN);
   flat(0, len, base + 0.7, top + (tiled ? 0.55 : RIM), 0, WHITE);
   if (tiled) {
@@ -143,11 +143,48 @@ function blockWall(b: Building, [ax, az]: number[], [bx, bz]: number[], walls: P
   }
   const mid = (door.x - ax) * ux + (door.z - az) * uz;
   const here = mid > 0 && mid < len && Math.abs((door.x - ax) * -uz + (door.z - az) * ux) < 0.5;
+  if (style === "framed" && len > 40) {
+    // a yellow pier between the windows, and a grey frame around each
+    const n = Math.round(len / 3.4);
+    const w = len / n;
+    for (let i = 0; i <= n; i++) {
+      const d = Math.min(len - 0.2, Math.max(0.2, i * w));
+      box(d - 0.2, d + 0.2, base - 6, top + 0.4, 0.3, PIER);
+      if (i === n) continue;
+      const [l, r] = [d + w / 2 - 1.05, d + w / 2 + 1.05];
+      for (let f = 0; f < b.floors; f++) {
+        const y = base + f * BLOCK_H + 0.9;
+        const at = here && !f && mid > d && mid < d + w;
+        if (at) continue;
+        flat(l, r, y, y + 1.6, 0.03, WHITE, walls, GLASS);
+        box(l - 0.12, r + 0.12, y - 0.12, y, 0.55, FRAME);
+        box(l - 0.12, r + 0.12, y + 1.6, y + 1.72, 0.55, FRAME);
+        box(l - 0.12, l, y, y + 1.6, 0.55, FRAME);
+        box(r, r + 0.12, y, y + 1.6, 0.55, FRAME);
+        flat(l + 0.2, r - 0.2, y + 2.2, y + 2.36, 0.03, DARK);
+      }
+    }
+  }
   const balcony = here && len < 6; // C blocks have a plain wall here, D blocks an open stairwell
   if (here) {
-    box(mid - 4, mid + 4, base + 2.75, base + 3.7, slab, SLAB);
-    flat(mid - 1.5, mid + 1.5, base, base + 2.6, 0.03, DARK);
-    if (!balcony) for (const s of [-1, 1]) flat(mid + s * 2.6 - 0.95, mid + s * 2.6 + 0.95, base + 0.8, base + 2.5, 0.03, WHITE, walls, GLASS);
+    const half = style === "ledge" ? 4.9 : style === "framed" ? 2 : 4;
+    if (style !== "hall") box(mid - half, mid + half, base + 2.75, base + 3.7, slab, SLAB);
+    if (style !== "hall") flat(mid - 1.5, mid + 1.5, base, base + 2.6, 0.03, DARK);
+    if (!balcony && style !== "framed" && style !== "hall") for (const s of [-1, 1]) flat(mid + s * 2.6 - 0.95, mid + s * 2.6 + 0.95, base + 0.8, base + 2.5, 0.03, WHITE, walls, GLASS);
+  }
+  if (style === "hall" || (style === "framed" && len > 40)) return;
+  if (style !== "fins") {
+    // plain windows, and a ledge that runs the whole wall
+    const n = Math.round(len / BAY);
+    for (let f = 0; f < b.floors; f++) {
+      const y = base + f * BLOCK_H + 1;
+      box(0, len, y + 1.75, y + 1.9, 0.55, SLAB);
+      for (let i = 0; i < n; i++) {
+        const d = ((i + 0.5) * len) / n;
+        if (!(here && !f && Math.abs(d - mid) < 4.6)) flat(d - 0.95, d + 0.95, y, y + 1.65, 0.03, WHITE, walls, GLASS);
+      }
+    }
+    return;
   }
   for (let f = 0; f < b.floors; f++) {
     const y = base + f * BLOCK_H + 1.15;
@@ -290,26 +327,39 @@ export function Campus({ onWalk }: { onWalk: (e: ThreeEvent<MouseEvent>) => void
   );
 }
 
-/** The name over each door, and the block and department above it. */
+/** The name over each door, and for the college blocks the department above it. */
 function Boards() {
   const made = useMemo(() => BUILDINGS.filter((b) => b.block).map((b) => {
-    const { door, code, dept, out } = b.block!;
-    const n = b.p.findIndex(([bx, bz], i) => {
-      const [ax, az] = b.p[(i + 1) % b.p.length];
-      const len = Math.hypot(bx - ax, bz - az);
-      const along = ((door.x - ax) * (bx - ax) + (door.z - az) * (bz - az)) / len;
-      return along > 0 && along < len && Math.abs(((door.x - ax) * (az - bz) + (door.z - az) * (bx - ax)) / len) < 0.5;
-    });
-    const [[bx, bz], [ax, az]] = [b.p[n], b.p[(n + 1) % b.p.length]];
-    return { code, door, y: baseOf(b), r: Math.atan2(az - bz, bx - ax), out: out + 0.06, over: code[0] === "C" ? 0.06 : out, dept: boards(code, dept) };
+    const k = b.block!;
+    const maroon = k.style === "framed";
+    const blue = k.board.startsWith("SMT");
+    return { k, y: baseOf(b), r: doorway(b).r, name: k.style === "hall" ? undefined : nameBoard(k.board, maroon ? "#7c1f2c" : blue ? "#27468f" : undefined), side: k.style === "fins" && k.out < 3 ? nameBoard(k.board, undefined, true) : undefined, depts: k.code ? boards(k.code, k.depts!) : undefined };
   }), []);
-  const name = useMemo(nameBoard, []);
-  return made.map((b) => (
-    <group key={b.code} position={[b.door.x, b.y, b.door.z]} rotation-y={b.r}>
-      <mesh position={[0, 3.22, b.out]}><planeGeometry args={[7.6, 0.95]} /><meshStandardMaterial map={name} roughness={0.7} /></mesh>
-      <mesh position={[0, b.over > 1 ? 4.12 : 4.28, b.over]}><planeGeometry args={[4.6, 0.8]} /><meshStandardMaterial map={b.dept} roughness={0.7} /></mesh>
+  return made.map(({ k, y, r, name, side, depts }) => (
+    <group key={k.door.x} position={[k.door.x, y, k.door.z]} rotation-y={r}>
+      {/* the maroon one hangs on the wall next to the door */}
+      {name && <mesh position={k.style === "framed" ? [8, 3.25, 0.66] : [0, 3.22, k.out + 0.06]}><planeGeometry args={k.style === "ledge" ? [9.6, 0.95] : k.style === "framed" ? [11, 1.2] : [7.6, 0.95]} /><meshStandardMaterial map={name} roughness={0.7} /></mesh>}
+      {side && [-1, 1].map((s) => <mesh key={s} position={[s * 4.06, 3.22, k.out / 2]} rotation-y={(s * Math.PI) / 2}><planeGeometry args={[k.out - 0.1, 0.95]} /><meshStandardMaterial map={side} roughness={0.7} /></mesh>)}
+      {depts && <mesh position={[k.aside ?? 0, k.out > 3 ? 4.12 : 4.28, k.out > 3 ? k.out : 0.06]}><planeGeometry args={[1 + 3.6 * k.depts!.length, 0.8]} /><meshStandardMaterial map={depts} roughness={0.7} /></mesh>}
+      {k.style === "ledge" && porch(k).map(([x, z, w]) => <mesh key={x} position={[x, 0.4, z]} castShadow receiveShadow><boxGeometry args={[w, 4.8, w]} /><meshStandardMaterial color="#efece4" roughness={0.9} /></mesh>)}
+      {k.style === "hall" && <Stage />}
     </group>
   ));
+}
+
+const gable = new ExtrudeGeometry(new Shape([[-9.5, 0], [9.5, 0], [9.5, 0.9], [5, 1.6], [0, 1.9], [-5, 1.6], [-9.5, 0.9]].map(([x, y]) => new Vector2(x, y))), { depth: 1.5, bevelEnabled: false });
+/** The front of the Cultural Center. */
+function Stage() {
+  const door = useMemo(stageDoor, []);
+  return (
+    <>
+      <mesh position={[0, 3.6, 0.35]} castShadow receiveShadow><boxGeometry args={[18, 9, 0.9]} /><meshStandardMaterial color="#b4b8bd" roughness={0.6} /></mesh>
+      <mesh geometry={gable} position={[0, 7.7, -0.3]} castShadow receiveShadow><meshStandardMaterial color="#cdd0d3" roughness={0.6} /></mesh>
+      <mesh position={[0, 4.35, 0.82]}><planeGeometry args={[14.4, 6.4]} /><meshStandardMaterial map={door} roughness={0.6} /></mesh>
+      <mesh position={[0, 0.1, 0.6]} castShadow receiveShadow><boxGeometry args={[18, 1.9, 1.2]} /><meshStandardMaterial color="#a3a6a8" roughness={0.9} /></mesh>
+      {[-5, 5].map((x) => [0, 1, 2].map((i) => <mesh key={`${x}${i}`} position={[x, i * 0.25 - 0.1, 1.95 - i * 0.3]} castShadow receiveShadow><boxGeometry args={[1.6, 0.9, 0.5]} /><meshStandardMaterial color="#e3dfd4" roughness={0.9} /></mesh>))}
+    </>
+  );
 }
 
 const bars = join(Array.from({ length: 15 }, (_, i): Part => [new CylinderGeometry(0.022, 0.022, 2.1, 6), 0, 1.2, -1.82 + i * 0.26]));
