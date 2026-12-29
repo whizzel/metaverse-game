@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { clear, DOOR, free, route, SEATS, SPEED, step } from "./room.ts";
+import { BUILDINGS, buildingAt, campus, TREES } from "./campus.ts";
+import { cafe, clear, DOOR, free, route, SEATS, step } from "./room.ts";
+
+const SPEED = cafe.walk;
 
 test("every chair can be reached from the door, and stood up from", () => {
   for (const [i, s] of SEATS.entries()) {
@@ -26,4 +29,24 @@ test("walking blindly never ends up inside anything", () => {
     at = step(at, Math.sin(a) * SPEED * 0.03, Math.cos(a) * SPEED * 0.03);
     assert.ok(free(at.x, at.z, 0.24), `stuck in something at ${at.x}, ${at.z}`);
   }
+});
+
+test("the campus: trees stand in the open, and running blindly never ends up in a wall", () => {
+  assert.ok(TREES.length > 300 && BUILDINGS.length > 400);
+  assert.ok(TREES.every((t) => !buildingAt(t.x, t.z)));
+  let at = { x: campus.start.x, z: campus.start.z };
+  let a = 0;
+  for (let i = 0; i < 40_000; i++) {
+    if (i % 60 === 0) a = Math.random() * 7;
+    at = campus.step(at, Math.sin(a) * 0.13, Math.cos(a) * 0.13);
+    assert.ok(campus.free(at.x, at.z, 0.24), `stuck at ${at.x}, ${at.z}`);
+  }
+});
+
+test("a route is quick to find, also the long way across", () => {
+  const [a, b] = [campus.landmarks[4], campus.landmarks[8]];
+  const t = performance.now();
+  const end = campus.route(a, b).at(-1)!;
+  assert.ok(Math.hypot(end.x - b.x, end.z - b.z) < 1);
+  assert.ok(performance.now() - t < 1500);
 });

@@ -1,13 +1,8 @@
 /** The café floor plan. The browser and the server both use it, so they agree on every wall and chair. Metres. */
 
-export type Spot = { x: number; z: number };
-export type Pose = Spot & { /** facing, 0 looks at +z */ r: number };
+import { BODY, type Plan, type Pose, type Spot } from "./plan.ts";
 
 export const HALF = { x: 12, z: 5 }; // the room runs from -12 to 12 and from -5 to 5
-export const SPEED = 3.2;
-export const BODY = 0.25; // radius of a person
-export const HEAR = 4; // how far a voice carries
-export const SEATS_MAX = 24;
 export const DOOR: Pose = { x: -10.4, z: 0.6, r: Math.PI / 2 };
 
 export const TABLES: Spot[] = [-7.4, -3, 1.4, 5.8].flatMap((x) => [{ x, z: -2.8 }, { x, z: 2.7 }]);
@@ -120,3 +115,5 @@ export function route(from: Spot, to: Spot): Spot[] {
   }
   return path;
 }
+
+export const cafe: Plan = { start: DOOR, seats: SEATS, landmarks: [], room: 24, walk: 3.2, run: 3.2, sight: Infinity, height: () => 0, free, clear, step, route };
