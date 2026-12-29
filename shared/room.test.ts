@@ -58,3 +58,12 @@ test("the main gate lets you through the middle and nowhere else", () => {
   for (const side of [4.6, -4.6, 7.7, -7]) assert.ok(!campus.free(at(side, 0).x, at(side, 0).z), `solid at ${side}`);
   assert.ok(campus.route(gate, campus.landmarks[0]).length > 3, "a way from the gate to C1");
 });
+
+test("you arrive on free ground at every place, with a way to the next one", () => {
+  campus.landmarks.forEach((l, i, all) => {
+    assert.ok(campus.free(l.x, l.z), l.name);
+    const next = all[(i + 1) % all.length];
+    const end = campus.route(l, next).at(-1)!;
+    assert.ok(Math.hypot(end.x - next.x, end.z - next.z) < 1.5, `${l.name} to ${next.name}`);
+  });
+});
