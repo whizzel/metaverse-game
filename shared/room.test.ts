@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { BUILDINGS, buildingAt, campus, CURB, ENTRIES, GATE, height, land, PARKING, STEPS, TREES } from "./campus.ts";
+import { AVENUE, buildingAt, BUILDINGS, campus, CURB, ENTRIES, GATE, height, inBounds, land, PARKING, ROADS, roofOf, STEPS, TREES } from "./campus.ts";
+import { sees } from "../src/sight.ts";
 import { cafe, clear, DOOR, free, route, SEATS, step } from "./room.ts";
 
 const SPEED = cafe.walk;
@@ -97,4 +98,29 @@ test("the parking is flat, and you get in through the gaps in the wall", () => {
   for (const e of ENTRIES) assert.ok(campus.clear({ x: e.x + 4, z: e.z }, { x: e.x - 6, z: e.z }), `${e.z}`);
   for (const c of CURB) assert.ok(!campus.free(c.x, c.z));
   assert.ok(!TREES.some((t) => t.x > 125 && t.x < 140 && t.z > -260 && t.z < -200));
+});
+
+test("roads are level from side to side, and a door is as high as the road in front of it", () => {
+  const tilts = ROADS.filter((r) => !r.path).flatMap(({ p, w }) => p.slice(1).flatMap(([x, z], i) => {
+    const [a, b] = p[i];
+    const len = Math.hypot(x - a, z - b);
+    if (len < 3 || !inBounds(a, b) || !inBounds(x, z)) return [];
+    const [mx, mz, ox, oz] = [(a + x) / 2, (b + z) / 2, (((z - b) / len) * w) / 2, (((x - a) / len) * w) / 2];
+    return [Math.abs(land(mx + ox, mz - oz) - land(mx - ox, mz + oz))];
+  })).sort((a, b) => a - b);
+  assert.ok(tilts.length > 200 && tilts[Math.floor(tilts.length * 0.95)] < 0.2, `${tilts[Math.floor(tilts.length * 0.95)]}`);
+  for (const b of BUILDINGS.filter((b) => b.block?.code?.[0] === "C")) {
+    const { door } = b.block!;
+    const road = AVENUE.p.slice(1).flatMap(([x, z], i) => [0, 0.25, 0.5, 0.75].map((t) => ({ x: AVENUE.p[i][0] * (1 - t) + x * t, z: AVENUE.p[i][1] * (1 - t) + z * t }))).sort((m, n) => Math.hypot(m.x - door.x, m.z - door.z) - Math.hypot(n.x - door.x, n.z - door.z))[0];
+    assert.ok(Math.abs(land(door.x, door.z) - land(road.x, road.z)) < 0.4, b.block!.code);
+  }
+});
+
+test("a name shows when you see the place, not through a building", () => {
+  const block = (code: string) => BUILDINGS.find((b) => b.block?.code === code)!;
+  const eye = { ...block("C-3").block!.from!, y: 0 };
+  eye.y = height(eye.x, eye.z) + 2.5;
+  const name = (b: (typeof BUILDINGS)[number]) => ({ ...b.block!.door, y: roofOf(b) + 1.6, b });
+  assert.ok(sees(eye, name(block("C-3"))), "C3 from the road in front of it");
+  assert.ok(!sees(eye, name(block("D-2"))), "D2 is behind C2 and up the hill");
 });

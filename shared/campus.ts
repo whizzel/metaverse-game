@@ -28,6 +28,7 @@ export const FIELDS = data.fields as { id: number; p: P[] }[];
 export const BORDER = data.border as P[];
 export const GROUND = data.ground;
 export const FLOOR_H = 3.3;
+export const BLOCK_H = 3.8; // floors of the college blocks are taller
 const EDGE = 30; // the mapped boundary is rough, so you can go this far past it
 
 // Names as people say them. OpenStreetMap has most of these with typos.
@@ -91,25 +92,84 @@ export const BUILDINGS: Building[] = data.buildings.map((b) => {
 
 const { x0, z0, step: S, nx, nz, h } = GROUND;
 const spline = (t: number) => [(1 - t) ** 3 / 6, (3 * t ** 3 - 6 * t * t + 4) / 6, (-3 * t ** 3 + 3 * t * t + 3 * t + 1) / 6, t ** 3 / 6];
+/** Ground that was made level: every road, and the strip from the road to the wall a door is in. `y` at the start, the middle and the end. */
+type Level = { a: P; b: P; half: number; y: number[] };
+const SHOULDER = 1.6; // level this far past the edge of the road
+const SLOPE = 7; // and back to the hill over this distance
+const levels = new Map<number, Level[]>();
+const LEVEL_CELL = 16;
+const levelKey = (x: number, z: number) => Math.floor(x / LEVEL_CELL) * 4096 + Math.floor(z / LEVEL_CELL);
+function level(a: P, b: P, half: number, y: (p: P) => number) {
+  const made = { a, b, half, y: [y(a), y([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]), y(b)] };
+  const reach = half + SLOPE;
+  for (let i = Math.floor((Math.min(a[0], b[0]) - reach) / LEVEL_CELL); i <= (Math.max(a[0], b[0]) + reach) / LEVEL_CELL; i++)
+    for (let j = Math.floor((Math.min(a[1], b[1]) - reach) / LEVEL_CELL); j <= (Math.max(a[1], b[1]) + reach) / LEVEL_CELL; j++) {
+      const k = i * 4096 + j;
+      levels.get(k)?.push(made) ?? levels.set(k, [made]);
+    }
+}
+const STREETS = ROADS.filter((r) => !r.path && r.p.some(([x, z]) => inBounds(x, z)));
+for (const { p, w } of STREETS) for (let i = 1; i < p.length; i++) level(p[i - 1], p[i], w / 2 + SHOULDER, ([x, z]) => hill(x, z));
+for (const b of BUILDINGS) if (b.block) {
+  const { door } = b.block;
+  const onto = (x: number, z: number) => STREETS.map((r) => ({ ...nearest(r.p, x, z, false), w: r.w })).sort((m, n) => m.d - n.d)[0];
+  const road = onto(door.x, door.z);
+  const { wall } = doorway(b);
+  const near = road.d < 15;
+  // close to the road the ground is as high as the road, further away it is a terrace in front of the door
+  level(b.p[wall], b.p[(wall + 1) % b.p.length], near ? Math.max(3, road.d - road.w / 2) : 6, near ? ([x, z]) => { const n = onto(x, z); return hill(n.x, n.z); } : () => hill(door.x, door.z));
+}
+/** Has the ground been changed within `gap` of here? */
+export const worked = (x: number, z: number, gap: number) =>
+  (x > 78 - gap && x < 168 + gap && z > -300 - gap && z < -54 + gap) || !!levels.get(levelKey(x, z))?.some((l) => nearest([l.a, l.b], x, z, false).d < l.half + SLOPE + gap);
+/** The hill with everything level cut into it. */
+function graded(x: number, z: number) {
+  const here = levels.get(levelKey(x, z));
+  if (!here) return hill(x, z);
+  let [sum, all, most] = [0, 0, 0];
+  for (const { a, b, half, y } of here) {
+    const [ex, ez] = [b[0] - a[0], b[1] - a[1]];
+    const t = Math.max(0, Math.min(1, ((x - a[0]) * ex + (z - a[1]) * ez) / (ex * ex + ez * ez || 1)));
+    const [dx, dz] = [x - a[0] - ex * t, z - a[1] - ez * t];
+    const d = Math.sqrt(dx * dx + dz * dz) - half;
+    if (d >= SLOPE) continue;
+    const w = d <= 0 ? 1 : 1 - smooth(d / SLOPE);
+    const k = w ** 4; // where two meet, the closer one counts far more
+    sum += k * (y[0] * (1 - t) * (1 - 2 * t) + y[1] * 4 * t * (1 - t) + y[2] * t * (2 * t - 1));
+    all += k;
+    most = Math.max(most, w);
+  }
+  return all ? hill(x, z) * (1 - most) + (sum / all) * most : hill(x, z);
+}
+
 /** The parking across the road from the C blocks, traced from a satellite picture. */
 export const PARKING: P[] = [[121, -274], [142, -272], [148.5, -251], [149, -204], [143.5, -188], [134, -173], [134.5, -145], [129, -137], [127, -86], [105, -82], [96, -91], [110, -120], [113, -172], [125, -186], [119, -199], [110.5, -230], [109, -246], [114, -262]];
 /** Ways through the wall along the road into the parking: opposite the coloured steps and opposite C3. */
 export const ENTRIES: Spot[] = [{ x: 153, z: -247 }, { x: 142, z: -152 }];
 /** The small house with a tiled roof behind the parking. */
 export const HUT = { x: 100, z: -121, r: Math.PI / 2, w: 6, d: 5 };
+/** The road in front of the C blocks, from north to south. */
+export const AVENUE = ROADS.find((r) => r.p[0][0] === 151.7 && r.p[0][1] === -314.5)!;
+/** The parking is three steps lower than the road next to it (seen in a photo), whatever the height data says. Every 4 metres from z = -320. */
+const BELOW = 0.6;
+const shelf = Array.from({ length: 72 }, (_, i) => {
+  const near = [-8, -4, 0, 4, 8].map((d) => nearest(AVENUE.p, 150, -320 + i * 4 + d, false));
+  return near.reduce((sum, n) => sum + hill(n.x, n.z), 0) / near.length - BELOW;
+});
 const beside7 = ROADS.filter((r) => r.p.some(([x, z]) => x > 40 && x < 175 && z > -320 && z < -40));
-/** The bare hill, without the steps built on it. The parking is a flat shelf cut into it. */
+/** The ground, without the steps built on it. The parking is a flat shelf cut into it. */
 export function land(x: number, z: number) {
-  if (x < 70 || x > 165 || z < -300 || z > -55) return hill(x, z);
-  const d = inside(PARKING, x, z) ? 0 : Math.max(0, nearest(PARKING, x, z).d - 1.5);
-  if (d > 18) return hill(x, z);
+  if (x < 70 || x > 165 || z < -300 || z > -55) return graded(x, z);
+  // the small house stands on the same level
+  const d = inside(PARKING, x, z) ? 0 : Math.max(0, Math.min(nearest(PARKING, x, z).d - 1.5, Math.hypot(x - HUT.x, z - HUT.z) - 9));
+  if (d > 18) return graded(x, z);
   const road = d && Math.max(0, Math.min(...beside7.map((r) => nearest(r.p, x, z, false).d - r.w / 2 - 1.5)));
   const t = d && d / Math.min(18, d + road);
-  // level with the ground near its east side, so it lies a little below the road
-  const east = 140 - 16 * smooth(Math.max(0, Math.min(1, (z + 215) / 110)));
-  return hill(x, z) * smooth(t) + hill(east, z) * (1 - smooth(t));
+  const i = (z + 320) / 4;
+  const y = shelf[Math.floor(i)] * (1 - (i % 1)) + shelf[Math.floor(i) + 1] * (i % 1);
+  return graded(x, z) * smooth(t) + y * (1 - smooth(t));
 }
-const smooth = (t: number) => t * t * (3 - 2 * t);
+function smooth(t: number) { return t * t * (3 - 2 * t); }
 function hill(x: number, z: number) {
   const fx = Math.max(0, Math.min(nx - 1.001, (x - x0) / S));
   const fz = Math.max(0, Math.min(nz - 1.001, (z - z0) / S));
@@ -151,6 +211,9 @@ export function height(x: number, z: number) {
   return land(x, z);
 }
 
+export const baseOf = (b: Building) => (b.block ? height(b.block.door.x, b.block.door.z) + 0.08 : Math.min(...b.p.map(([x, z]) => height(x, z))) + 0.4);
+export const roofOf = (b: Building) => baseOf(b) + b.floors * (b.block ? BLOCK_H : FLOOR_H);
+
 /* ---------- what is where ---------- */
 
 const CELL = 12;
@@ -161,6 +224,8 @@ for (const b of BUILDINGS) {
   const [xs, zs] = [b.p.map((q) => q[0]), b.p.map((q) => q[1])];
   for (let x = Math.min(...xs) - CELL; x < Math.max(...xs) + CELL * 2; x += CELL) for (let z = Math.min(...zs) - CELL; z < Math.max(...zs) + CELL * 2; z += CELL) cell(key(x, z)).b.push(b);
 }
+const around = (x: number, z: number) => grid.get(key(x, z));
+export const buildingAt = (x: number, z: number) => around(x, z)?.b.find((b) => inside(b.p, x, z));
 /** The main gate, across Sinhgad Institute Road. `r` looks into the campus. */
 export const GATE = { x: 211, z: 287, r: Math.atan2(3, -18) };
 /** Its solid parts: middle and size, measured from the gate. x is to the left as you walk in, z is further in. */
@@ -198,27 +263,48 @@ for (const f of STEPS) if (f.walls) {
   solid(f, f.r, [-1, 1].flatMap((s) => [[s * (f.width / 2 + 0.17), long / 2, 0.34, long], [s * 4.1, -0.9, 2.2, 2.2]]));
 }
 for (const b of BUILDINGS) if (b.block) solid(b.block.door, doorway(b).r, porch(b.block));
-/** The low wall between the road and the parking, in pieces of about 3 m. `r` points along it. */
-export const CURB: (Spot & { r: number; long: number })[] = (() => {
-  const p = ROADS.find((r) => r.p[0][0] === 151.7 && r.p[0][1] === -314.5)!.p;
+/** A line next to the avenue, in pieces of about `piece` metres. Above 0 is the side of the buildings. `r` points along it. */
+export function alongAvenue(off: number, piece: number, keep: (x: number, z: number) => boolean = () => true): (Spot & { r: number; long: number })[] {
+  const { p } = AVENUE;
   const side = p.map(([x, z], i): P => {
     const [a, b] = [p[Math.max(0, i - 1)], p[Math.min(p.length - 1, i + 1)]];
     const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    return [x - ((b[1] - a[1]) / len) * 4, z + ((b[0] - a[0]) / len) * 4];
+    return [x + ((b[1] - a[1]) / len) * off, z - ((b[0] - a[0]) / len) * off];
   });
   const out = [];
   for (let i = 1; i < side.length; i++) {
     const [[ax, az], [bx, bz]] = [side[i - 1], side[i]];
-    const n = Math.max(1, Math.round(Math.hypot(bx - ax, bz - az) / 3));
+    const n = Math.max(1, Math.round(Math.hypot(bx - ax, bz - az) / piece));
     for (let k = 0; k < n; k++) {
       const [x, z] = [ax + ((bx - ax) * (k + 0.5)) / n, az + ((bz - az) * (k + 0.5)) / n];
-      if (z < -298 || z > -60 || ENTRIES.some((e) => Math.hypot(e.x - x, e.z - z) < 5.5)) continue;
+      if (z < -298 || z > -60 || !keep(x, z)) continue;
       out.push({ x, z, r: Math.atan2(bx - ax, bz - az), long: Math.hypot(bx - ax, bz - az) / n });
     }
   }
   return out;
-})();
+}
+/** The low wall between the road and the parking. */
+export const CURB = alongAvenue(-4, 3, (x, z) => !ENTRIES.some((e) => Math.hypot(e.x - x, e.z - z) < 5.5));
+/** How far a piece next to the avenue is from the wall of a college block, looking away from the road. */
+export function toWall(c: Spot & { r: number }, far = 14) {
+  for (let d = 0; d < far; d += 0.25) {
+    const b = buildingAt(c.x + Math.cos(c.r) * d, c.z - Math.sin(c.r) * d);
+    if (b?.block) return { d, b };
+  }
+}
+/** The low wall with plants behind it, between the blocks. */
+export const PLANTERS = alongAvenue(5.6, 3, (x, z) => {
+  const free = ROADS.every((r) => r === AVENUE || nearest(r.p, x, z, false).d > r.w / 2 + 2);
+  return free && !STEPS.some((f) => Math.hypot(f.x - x, f.z - z) < 9) && !BUILDINGS.some((b) => b.block && (inside(b.p, x, z) || nearest(b.p, x, z).d < 3));
+}).filter((c) => !toWall(c));
+for (const c of PLANTERS) solid(c, c.r, [[0, 0, 0.4, c.long]], true);
 for (const c of CURB) solid(c, c.r, [[0, 0, 0.45, c.long]], true);
+/** Concrete benches in front of C1 and C2, looking at the road. */
+export const BENCHES = [-289, -261, -229, -198].map((z) => {
+  const c = CURB.reduce((m, n) => (Math.abs(n.z - z) < Math.abs(m.z - z) ? n : m));
+  return { x: c.x + Math.cos(c.r) * 7.4, z: c.z - Math.sin(c.r) * 7.4, r: c.r - Math.PI / 2 };
+});
+for (const b of BENCHES) solid(b, b.r, [[0, 0, 1.7, 0.6]], true);
 /** The painted wall on the far side, open in front of the hut. */
 export const PARAPET = PARKING.slice(10).flatMap(([ax, az], i, side) => {
   if (!i) return [];
@@ -234,10 +320,8 @@ export const BIKES = ROWS_OF_BIKES.flatMap(([x, z, n], row) => {
   solid({ x, z }, 0, [[0, 0, 1.9, n * 0.85]], true);
   return Array.from({ length: n }, (_, i) => ({ x, z: z + (i - (n - 1) / 2) * 0.85, r: (row % 2 ? 1 : -1) * (Math.PI / 2 + 0.18), look: (i * 7 + row * 3) % 11 })).filter((b) => b.look !== 4);
 });
-const around = (x: number, z: number) => grid.get(key(x, z));
 /** A building at this spot, or a wall within `gap`. Not the low ones. */
 export const wallNear = (x: number, z: number, gap: number) => around(x, z)?.b.find((b) => !b.low && (inside(b.p, x, z) || nearest(b.p, x, z).d < gap));
-export const buildingAt = (x: number, z: number) => around(x, z)?.b.find((b) => inside(b.p, x, z));
 
 const TRUNK = 0.35;
 /** kind: 0 a wide rain tree, 1 a tall narrow one, 2 a dense dark ficus, 3 a royal palm, 4 a clump of small palms. */
@@ -275,6 +359,8 @@ export const TREES: Tree[] = (() => {
     plant(c.x + ox * 2.6, c.z + oz * 2.6, 3, [1, 4, 3, 0, 4, 1][i % 6], 9, 0.3);
     plant(c.x + ox * 5.4, c.z + oz * 5.4, 4, [4, 2, 4, 1][i % 4], 9, 0.25);
   });
+  // palms behind the low wall between the blocks
+  PLANTERS.forEach((c, i) => plant(c.x + Math.cos(c.r) * 1.5, c.z - Math.sin(c.r) * 1.5, 2.5, i % 4 === 2 ? 3 : 4, 7, 0.3));
   // behind the painted wall: a dark row of ficus, and palms around the hut
   PARAPET.forEach((c, i) => plant(c.x + Math.cos(c.r) * 3.2, c.z - Math.sin(c.r) * 3.2, 4, Math.hypot(c.x - HUT.x, c.z - HUT.z) < 28 ? [3, 3, 4][i % 3] : [2, 4, 2, 3][i % 4], 17, 0.6));
   for (const r of ROADS)

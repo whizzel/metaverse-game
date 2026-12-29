@@ -2,12 +2,14 @@ import { Html } from "@react-three/drei";
 import { type ThreeEvent, useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
 import { BackSide, BoxGeometry, BufferGeometry, Color, ConeGeometry, CylinderGeometry, type DirectionalLight, DoubleSide, ExtrudeGeometry, Float32BufferAttribute, IcosahedronGeometry, PlaneGeometry, ShaderMaterial, Shape, ShapeUtils, Vector2 } from "three";
-import { BUILDINGS, type Building, CRICKET, doorway, edgeNear, FIELDS, FLOOR_H, GATE, GATE_PARTS, GROUND, height, inBounds, land, porch, ROADS, STEPS } from "../shared/campus.ts";
+import { baseOf, BLOCK_H, BUILDINGS, type Building, CRICKET, doorway, edgeNear, FIELDS, FLOOR_H, GATE, GATE_PARTS, GROUND, height, inBounds, land, porch, ROADS, roofOf, STEPS, worked } from "../shared/campus.ts";
 import type { Spot } from "../shared/plan.ts";
 import { type Guest, game, plan, useGame } from "./game.ts";
 import { join, Many, type Part, type Place } from "./furniture.tsx";
 import { boards, concrete, facade, gateBoard, gravel, grit, nameBoard, SKIN, stageDoor } from "./paint.ts";
+import { Avenue } from "./avenue.tsx";
 import { Parking } from "./parking.tsx";
+import { type Place as Named, sees } from "./sight.ts";
 import { Plants } from "./plants.tsx";
 
 export const HAZE = "#cfdfe2";
@@ -46,36 +48,39 @@ const W = (GROUND.nx - 1) * GROUND.step;
 const D = (GROUND.nz - 1) * GROUND.step;
 const wave = (x: number, z: number) => Math.sin(x * 0.031 + Math.sin(z * 0.023) * 2) * 0.5 + Math.sin(z * 0.047 + Math.sin(x * 0.039) * 1.7) * 0.5;
 
-function hills({ x0, x1, z0, z1 }: typeof FINE, cell: number, hole?: typeof FINE) {
-  const g = new PlaneGeometry(x1 - x0, z1 - z0, (x1 - x0) / cell, (z1 - z0) / cell).rotateX(-Math.PI / 2).translate((x0 + x1) / 2, 0, (z0 + z1) / 2);
-  // the picture is stretched over all of the ground
-  for (let i = 0; i < g.attributes.uv.count; i++) g.attributes.uv.setXY(i, (g.attributes.position.getX(i) - GROUND.x0) / W, (g.attributes.position.getZ(i) - GROUND.z0) / D);
-  if (hole) {
-    const [at, old] = [g.attributes.position, [...g.index!.array]];
-    g.setIndex(old.filter((_, i) => {
-      const t = old.slice(i - (i % 3), i - (i % 3) + 3);
-      const [mx, mz] = [t.reduce((v, k) => v + at.getX(k) / 3, 0), t.reduce((v, k) => v + at.getZ(k) / 3, 0)];
-      return !(mx > hole.x0 && mx < hole.x1 && mz > hole.z0 && mz < hole.z1);
-    }));
-  }
-  const p = g.attributes.position;
-  const colors = new Float32Array(p.count * 3);
+const COARSE = 6;
+/** The ground in squares of 6 metres, and of 1.5 where a road or a shelf is cut into it. */
+function hills() {
+  const [at, uv, colors, index]: number[][] = [[], [], [], []];
   const [grass, dry, earth, town, c] = ["#7f9a4c", "#b3a764", "#b98d5e", "#b9aa8d", "#fff"].map((v) => new Color(v));
-  for (let i = 0; i < p.count; i++) {
-    const [x, z] = [p.getX(i), p.getZ(i)];
-    p.setY(i, land(x, z));
-    const n = wave(x, z);
-    c.copy(grass).lerp(dry, Math.max(0, Math.min(1, 0.45 + n * 0.6))).lerp(earth, Math.max(0, wave(z * 1.7, x * 1.3) - 0.35) * 0.9);
+  const made = new Map<number, number>();
+  const corner = (i: number, j: number) => {
+    const k = i * 4096 + j;
+    if (made.has(k)) return made.get(k)!;
+    const [x, z] = [GROUND.x0 + (i * COARSE) / 4, GROUND.z0 + (j * COARSE) / 4];
+    c.copy(grass).lerp(dry, Math.max(0, Math.min(1, 0.45 + wave(x, z) * 0.6))).lerp(earth, Math.max(0, wave(z * 1.7, x * 1.3) - 0.35) * 0.9);
     if (!inBounds(x, z)) c.lerp(town, 0.65);
-    c.toArray(colors, i * 3);
+    at.push(x, land(x, z), z);
+    uv.push((x - GROUND.x0) / W, (z - GROUND.z0) / D); // the picture is stretched over all of the ground
+    colors.push(c.r, c.g, c.b);
+    made.set(k, made.size);
+    return made.size - 1;
+  };
+  for (let i = 0; i < W / COARSE; i++) for (let j = 0; j < D / COARSE; j++) {
+    const by = worked(GROUND.x0 + (i + 0.5) * COARSE, GROUND.z0 + (j + 0.5) * COARSE, COARSE * 0.75) ? 1 : 4;
+    for (let a = i * 4; a < i * 4 + 4; a += by) for (let b = j * 4; b < j * 4 + 4; b += by) {
+      const [p, q, r, s] = [corner(a, b), corner(a, b + by), corner(a + by, b + by), corner(a + by, b)];
+      index.push(p, q, r, p, r, s);
+    }
   }
+  const g = new BufferGeometry();
+  g.setAttribute("position", new Float32BufferAttribute(at, 3));
+  g.setAttribute("uv", new Float32BufferAttribute(uv, 2));
   g.setAttribute("color", new Float32BufferAttribute(colors, 3));
+  g.setIndex(index);
   g.computeVertexNormals();
   return g;
 }
-const COARSE = 6;
-// The shelf of the parking has steep sides, so the ground is finer there.
-const FINE = { x0: GROUND.x0 + Math.floor((78 - GROUND.x0) / COARSE) * COARSE, x1: GROUND.x0 + Math.ceil((168 - GROUND.x0) / COARSE) * COARSE, z0: GROUND.z0 + Math.floor((-300 - GROUND.z0) / COARSE) * COARSE, z1: GROUND.z0 + Math.ceil((-54 - GROUND.z0) / COARSE) * COARSE };
 
 /** Lets a picture lie flat on the ground, once every 5 metres. */
 export function world(g: BufferGeometry) {
@@ -100,7 +105,7 @@ function strips(wider: number, lift: number, color: (path: boolean) => string) {
       const [px, pz] = r.p[i - 1];
       const len = Math.hypot(x - px, z - pz);
       const [ex, ez] = [(x - px) / len, (z - pz) / len];
-      const n = Math.ceil(len / 3);
+      const n = Math.ceil(len / 1.5);
       const p = (d: number, side: number) => on(px + ex * d - ez * side, pz + ez * d + ex * side);
       for (let k = 0; k < n; k++) for (const [from, to] of [[-half, 0], [0, half]]) pile.quad(p((k * len) / n, to), p(((k + 1) * len) / n, to), p(((k + 1) * len) / n, from), p((k * len) / n, from), tint);
     });
@@ -185,9 +190,6 @@ const PAINT = ["#ecd9b6", "#e8c9a4", "#dfe0cf", "#f0e3cb", "#d9b79a", "#cfd6cb",
 const BAY = 3.4;
 const RIM = 0.9; // the low wall around a flat roof
 
-export const BLOCK_H = 3.8; // floors of the college blocks are taller
-const baseOf = (b: Building) => (b.block ? height(b.block.door.x, b.block.door.z) + 0.08 : Math.min(...b.p.map(([x, z]) => height(x, z))) + 0.4);
-export const roofOf = (b: Building) => baseOf(b) + b.floors * (b.block ? BLOCK_H : FLOOR_H);
 
 const [WHITE, SLAB, FIN, STAIN, TILE, DARK, FRAME, PIER] = ["#efece4", "#cfcabd", "#dedad0", "#b9b1a1", "#5b4238", "#8a7d6a", "#7f8a92", "#eee3b4"].map((c) => new Color(c));
 const GLASS = [48 / 256, 72 / 256, 208 / 256, 194 / 256]; // the window in the facade picture
@@ -425,7 +427,7 @@ const sky = new ShaderMaterial({
 });
 
 export function Campus({ onWalk }: { onWalk: (e: ThreeEvent<MouseEvent>) => void }) {
-  const made = useMemo(() => ({ ground: hills({ x0: GROUND.x0, x1: GROUND.x0 + W, z0: GROUND.z0, z1: GROUND.z0 + D }, COARSE, FINE), shelf: hills(FINE, 1.5), dust: strips(1.3, 0.05, () => "#b89a72"), tar: world(strips(0, 0.08, (path) => (path ? "#c4a982" : "#7d7975"))), lawn: lawns(), stairs: stairs(), ...blocks() }), []);
+  const made = useMemo(() => ({ ground: hills(), dust: strips(1.3, 0.03, () => "#b89a72"), tar: world(strips(0, 0.12, (path) => (path ? "#c4a982" : "#8a8681"))), lawn: lawns(), stairs: stairs(), ...blocks() }), []);
   const bay = useMemo(facade, []);
   const speck = useMemo(() => {
     const t = grit();
@@ -440,7 +442,6 @@ export function Campus({ onWalk }: { onWalk: (e: ThreeEvent<MouseEvent>) => void
       <mesh ref={dome} material={sky} renderOrder={-1} frustumCulled={false}><sphereGeometry args={[700, 32, 16]} /></mesh>
       <group onClick={onWalk}>
         <mesh geometry={made.ground} receiveShadow><meshStandardMaterial vertexColors map={speck} roughness={1} /></mesh>
-        <mesh geometry={made.shelf} receiveShadow><meshStandardMaterial vertexColors map={speck} roughness={1} /></mesh>
         <mesh geometry={made.stairs} castShadow receiveShadow><meshStandardMaterial vertexColors roughness={0.9} side={DoubleSide} /></mesh>
         <mesh geometry={made.walls} castShadow receiveShadow><meshStandardMaterial vertexColors map={bay} roughness={0.85} /></mesh>
       </group>
@@ -451,6 +452,7 @@ export function Campus({ onWalk }: { onWalk: (e: ThreeEvent<MouseEvent>) => void
       <mesh geometry={made.photo} castShadow receiveShadow><meshStandardMaterial vertexColors map={skin} roughness={0.9} side={DoubleSide} /></mesh>
       <Many geometry={tank} at={tanks}><meshStandardMaterial color="#23262a" roughness={0.5} /></Many>
       <Plants />
+      <Avenue stones={stones} skin={skin} />
       <Parking stones={stones} skin={skin} />
       <Many geometry={bed} at={beds}><meshStandardMaterial color="#6f6358" roughness={1} /></Many>
       <Many geometry={hedge} at={beds}><meshStandardMaterial color="#a9b93a" roughness={1} flatShading /></Many>
@@ -587,25 +589,28 @@ function Wicket() {
   );
 }
 
-/** Names over the places people know, when you are near enough to care. */
+/** Names over the places people know, but only while you can really see the place. */
 function Signs() {
   useGame();
   const me = game.me;
-  if (!me) return null;
-  return plan().landmarks.map((l) => {
+  const named = useMemo(() => plan().landmarks.map((l): Named & { name: string } => {
     const b = BUILDINGS.find((x) => x.mid === l.at);
     // on the wall that faces the road, about where a real board would hang
     const at = b ? edgeNear(b, l) : l.at;
-    return <Sign key={l.name} name={l.name} at={at} y={b?.block ? roofOf(b) + 1.6 : height(at.x, at.z) + (l.at === GATE ? 7.6 : 5.6)} me={me} />;
-  });
+    return { name: l.name, b, x: at.x, z: at.z, y: b?.block ? roofOf(b) + 1.6 : height(at.x, at.z) + (l.at === GATE ? 7.6 : 5.6) };
+  }), []);
+  return me && named.map((p, i) => <Sign key={p.name} place={p} turn={i} me={me} />);
 }
-function Sign({ name, at, y, me }: { name: string; at: Spot; y: number; me: Guest }) {
+const NEAR = 110;
+function Sign({ place, turn, me }: { place: Named & { name: string }; turn: number; me: Guest }) {
   const el = useRef<HTMLSpanElement>(null);
-  useFrame(() => {
-    const d = Math.hypot(at.x - me.at.x, at.z - me.at.z);
-    if (el.current) el.current.style.opacity = String(Math.max(0, Math.min(1, (190 - d) / 40)));
+  const frames = useRef(turn);
+  useFrame(({ camera }) => {
+    if (frames.current++ % 16 || !el.current) return; // a few times a second is enough, and never all signs at once
+    const on = Math.hypot(place.x - me.at.x, place.z - me.at.z) < NEAR && sees(camera.position, place);
+    el.current.style.opacity = on ? "1" : "0";
   });
-  return <Html center position={[at.x, y, at.z]} zIndexRange={[10, 0]} pointerEvents="none"><span ref={el} className="sign">{name}</span></Html>;
+  return <Html center position={[place.x, place.y, place.z]} zIndexRange={[10, 0]} pointerEvents="none"><span ref={el} className="sign" style={{ opacity: 0 }}>{place.name}</span></Html>;
 }
 
 /** The sun, with shadows that follow you around. */

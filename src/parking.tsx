@@ -23,7 +23,7 @@ function gravel() {
 }
 
 /** A wall in pieces that follow the ground, with a cap. */
-function wall(pieces: { x: number; z: number; r: number; long: number }[], half: number, high: number, cap: number, side: Color, top: Color) {
+export function wall(pieces: { x: number; z: number; r: number; long: number }[], half: number, high: number, cap: number, side: Color, top: Color) {
   const pile = new Pile();
   for (const w of pieces) {
     const [s, c] = [Math.sin(w.r), Math.cos(w.r)];
