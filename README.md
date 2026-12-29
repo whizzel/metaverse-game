@@ -29,7 +29,7 @@ For the real thing: `npm run build`, then `npm start`. One Node process serves t
 
 ## What is real and what is not
 
-Roads, building outlines, the cricket ground and the hills are real, from OpenStreetMap and satellite height data. The five blocks of the engineering college (C1, C2, C3, D1, D2) are modelled after photos: the rows of concrete window boxes, the slab over the door and the boards.
+Roads, building outlines, the cricket ground and the hills are real, from OpenStreetMap and satellite height data. Ten buildings are modelled after photos: C1, C2, C3, D1 and D2 of the engineering college, the Cultural Center, Pharmacy, Dental, the Institute of Management and Kashibai Navale. Which side the Kashibai Navale porch is on is a guess.
 
 Everything else about how things look is made up: other buildings, most floor counts and every tree. The main gate stands where the map has a public gate on Sinhgad Institute Road, but its design is made up too.
 
@@ -51,4 +51,4 @@ A campus holds 150 people and draws the nearest 30. Everything lives in the memo
 
 ## Credits
 
-Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under the Open Database License. `shared/campus.json` is made from it and is under the same licence. Heights: Copernicus DEM GLO-90 through [Open-Meteo](https://open-meteo.com/). The college blocks were modelled by looking at [photos by DesiBoy101](https://commons.wikimedia.org/wiki/Category:Sinhgad_College_of_Engineering) on Wikimedia Commons (CC BY 4.0); no photo is included. Built with React Three Fiber, `ws` and TypeScript. Fonts: Rozha One and Hanken Grotesk.
+Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under the Open Database License. `shared/campus.json` is made from it and is under the same licence. Heights: Copernicus DEM GLO-90 through [Open-Meteo](https://open-meteo.com/). These buildings were modelled by looking at [photos by DesiBoy101](https://commons.wikimedia.org/wiki/Category:Sinhgad_College_of_Engineering) on Wikimedia Commons (CC BY 4.0) and others; no photo is included. Built with React Three Fiber, `ws` and TypeScript. Fonts: Rozha One and Hanken Grotesk.
