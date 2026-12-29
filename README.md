@@ -2,6 +2,8 @@
 
 The Vadgaon campus of Sinhgad College of Engineering, Pune, as a 3D world you walk around in with other people. Run up the hill, meet at the cricket ground, or sit down in the food court. Only people near you can hear you.
 
+**Walk in: https://campus-walk.fly.dev**
+
 Made by a student. This is not an official project of the college.
 
 ## Run it
@@ -44,6 +46,16 @@ To fix a road or a building, correct it on [OpenStreetMap](https://www.openstree
 - **`src/campus.tsx`**, **`src/plants.tsx`**, **`src/parking.tsx`** and **`src/furniture.tsx`** build everything you see in code. There are no model or picture files.
 
 `npm test` checks the rules: every landmark and chair can be reached, honest walking is never refused, and teleporting, speeding and walking through walls are.
+
+## Put it online
+
+It runs on [Fly.io](https://fly.io) in Singapore, on one small machine (`Dockerfile`, `fly.toml`). The owner deploys from an up-to-date `main`:
+
+```sh
+fly deploy --ha=false
+```
+
+Keep `--ha=false`: two machines would be two separate campuses. The build runs the tests first. A deploy disconnects everyone for a few seconds, so not during an event. To go back, find the older image with `fly releases --image` and run `fly deploy --ha=false --image <image>`.
 
 ## Help build it
 

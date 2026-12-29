@@ -2,6 +2,7 @@ import { createReadStream } from "node:fs";
 import { stat } from "node:fs/promises";
 import { createServer, type RequestListener } from "node:http";
 import { extname, join, normalize } from "node:path";
+import { createGzip } from "node:zlib";
 import { WebSocketServer, type WebSocket } from "ws";
 import { read } from "../shared/protocol.ts";
 import { PLANS, type PlaceName } from "../shared/plans.ts";
@@ -9,6 +10,8 @@ import { Place } from "./place.ts";
 
 const PORT = Number(process.env.PORT ?? 5200);
 const ROOMS_MAX = 200;
+const SOCKETS_MAX = 600;
+const SOCKETS_EACH = 160; // from one address. High, because a whole campus can share one
 const places = new Map<string, Place>();
 
 /** Every group has its own campus and its own café: "campus/main", "cafe/main"… */
@@ -30,17 +33,29 @@ const http = createServer((req, res) => {
 
 const wss = new WebSocketServer({ noServer: true, maxPayload: 2048 });
 const alive = new WeakSet<WebSocket>();
+const from = new Map<string, number>();
+
+/** A page on another website can't open a connection in the name of its visitors. */
+const ours = (origin: string | undefined, host: string | undefined) => {
+  if (!origin) return true; // not a browser
+  try { return new URL(origin).host === host; } catch { return false; }
+};
 
 http.on("upgrade", (req, socket, head) => {
   const url = new URL(req.url ?? "/", "http://x");
   if (url.pathname !== "/ws") return; // Vite's own reload socket in development
   const to = placeOf(url);
+  // On Fly.io everyone arrives through its proxy, which says who it was. Anywhere else that header could be made up.
+  const who = (process.env.FLY_APP_NAME && String(req.headers["fly-client-ip"] ?? "")) || req.socket.remoteAddress || "";
+  if (!ours(req.headers.origin, req.headers.host) || wss.clients.size >= SOCKETS_MAX || (from.get(who) ?? 0) >= SOCKETS_EACH) return void socket.destroy();
   if (!to || (!places.has(to.name) && places.size >= ROOMS_MAX)) return void socket.destroy();
   wss.handleUpgrade(req, socket, head, (ws) => {
     if (!places.has(to.name)) places.set(to.name, new Place(to.plan));
     const place = places.get(to.name)!;
     let id: string | null = null;
     alive.add(ws);
+    from.set(who, (from.get(who) ?? 0) + 1);
+    ws.on("close", () => { const n = from.get(who)! - 1; if (n) from.set(who, n); else from.delete(who); });
     ws.on("pong", () => alive.add(ws));
     ws.on("error", () => ws.terminate());
     ws.on("close", () => id && place.leave(id));
@@ -90,7 +105,12 @@ if (process.env.NODE_ENV === "production") {
     if (!file.startsWith(dist) || !(await stat(file).catch(() => null))?.isFile()) file = join(dist, "index.html");
     res.setHeader("content-type", types[extname(file)] ?? "application/octet-stream");
     res.setHeader("cache-control", file.includes("/assets/") ? "public, max-age=31536000, immutable" : "no-cache");
-    createReadStream(file).on("error", () => res.writeHead(404).end("Run npm run build first.")).pipe(res);
+    const text = createReadStream(file).on("error", () => res.writeHead(404).end("Run npm run build first."));
+    if (!/\.(html|js|css|svg)$/.test(file)) return void text.pipe(res);
+    res.setHeader("vary", "accept-encoding");
+    if (!/\bgzip\b/.test(String(req.headers["accept-encoding"]))) return void text.pipe(res);
+    res.setHeader("content-encoding", "gzip");
+    text.pipe(createGzip()).pipe(res);
   };
 } else {
   const { createServer: createVite } = await import("vite");
@@ -103,3 +123,9 @@ http.on("error", (e: NodeJS.ErrnoException) => {
   process.exit(1);
 });
 http.listen(PORT, () => console.log(`The campus is open: http://localhost:${PORT}`));
+
+// A new version is coming. Browsers connect again by themselves.
+for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => {
+  for (const ws of wss.clients) ws.close(1012);
+  setTimeout(() => process.exit(0), 500);
+});
