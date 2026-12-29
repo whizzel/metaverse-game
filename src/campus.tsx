@@ -1,22 +1,25 @@
 import { Html } from "@react-three/drei";
 import { type ThreeEvent, useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
-import { BackSide, BufferGeometry, Color, ConeGeometry, CylinderGeometry, type DirectionalLight, DoubleSide, ExtrudeGeometry, Float32BufferAttribute, IcosahedronGeometry, PlaneGeometry, ShaderMaterial, Shape, ShapeUtils, Vector2 } from "three";
-import { BUILDINGS, type Building, CRICKET, doorway, edgeNear, FIELDS, FLOOR_H, GATE, GATE_PARTS, GROUND, height, inBounds, land, porch, ROADS, STEPS, TREES } from "../shared/campus.ts";
-import { dice, type Spot } from "../shared/plan.ts";
+import { BackSide, BoxGeometry, BufferGeometry, Color, ConeGeometry, CylinderGeometry, type DirectionalLight, DoubleSide, ExtrudeGeometry, Float32BufferAttribute, IcosahedronGeometry, PlaneGeometry, ShaderMaterial, Shape, ShapeUtils, Vector2 } from "three";
+import { BUILDINGS, type Building, CRICKET, doorway, edgeNear, FIELDS, FLOOR_H, GATE, GATE_PARTS, GROUND, height, inBounds, land, porch, ROADS, STEPS } from "../shared/campus.ts";
+import type { Spot } from "../shared/plan.ts";
 import { type Guest, game, plan, useGame } from "./game.ts";
 import { join, Many, type Part, type Place } from "./furniture.tsx";
-import { boards, facade, gateBoard, grit, nameBoard, stageDoor } from "./paint.ts";
+import { boards, concrete, facade, gateBoard, gravel, grit, nameBoard, SKIN, stageDoor } from "./paint.ts";
+import { Parking } from "./parking.tsx";
+import { Plants } from "./plants.tsx";
 
 export const HAZE = "#cfdfe2";
 
+const PLAIN = [0, SKIN.plain[0], 0.3, SKIN.plain[1]];
 /** Collects triangles, then hands them over as one mesh. */
-class Pile {
+export class Pile {
   at: number[] = [];
   uv: number[] = [];
   tint: number[] = [];
   /** four corners, counter-clockwise when seen from the front */
-  quad(a: number[], b: number[], c: number[], d: number[], tint: Color, uv = [0, 0, 1, 1]) {
+  quad(a: number[], b: number[], c: number[], d: number[], tint: Color, uv = PLAIN) {
     this.at.push(...a, ...b, ...c, ...a, ...c, ...d);
     const [u0, v0, u1, v1] = uv;
     this.uv.push(u0, v0, u1, v0, u1, v1, u0, v0, u1, v1, u0, v1);
@@ -24,7 +27,7 @@ class Pile {
   }
   tri(a: number[], b: number[], c: number[], tint: Color) {
     this.at.push(...a, ...b, ...c);
-    this.uv.push(0, 0, 0, 0, 0, 0);
+    for (let i = 0; i < 3; i++) this.uv.push(0.1, PLAIN[1]);
     for (let i = 0; i < 3; i++) this.tint.push(tint.r, tint.g, tint.b);
   }
   done() {
@@ -43,8 +46,18 @@ const W = (GROUND.nx - 1) * GROUND.step;
 const D = (GROUND.nz - 1) * GROUND.step;
 const wave = (x: number, z: number) => Math.sin(x * 0.031 + Math.sin(z * 0.023) * 2) * 0.5 + Math.sin(z * 0.047 + Math.sin(x * 0.039) * 1.7) * 0.5;
 
-function hills() {
-  const g = new PlaneGeometry(W, D, W / 6, D / 6).rotateX(-Math.PI / 2).translate(GROUND.x0 + W / 2, 0, GROUND.z0 + D / 2);
+function hills({ x0, x1, z0, z1 }: typeof FINE, cell: number, hole?: typeof FINE) {
+  const g = new PlaneGeometry(x1 - x0, z1 - z0, (x1 - x0) / cell, (z1 - z0) / cell).rotateX(-Math.PI / 2).translate((x0 + x1) / 2, 0, (z0 + z1) / 2);
+  // the picture is stretched over all of the ground
+  for (let i = 0; i < g.attributes.uv.count; i++) g.attributes.uv.setXY(i, (g.attributes.position.getX(i) - GROUND.x0) / W, (g.attributes.position.getZ(i) - GROUND.z0) / D);
+  if (hole) {
+    const [at, old] = [g.attributes.position, [...g.index!.array]];
+    g.setIndex(old.filter((_, i) => {
+      const t = old.slice(i - (i % 3), i - (i % 3) + 3);
+      const [mx, mz] = [t.reduce((v, k) => v + at.getX(k) / 3, 0), t.reduce((v, k) => v + at.getZ(k) / 3, 0)];
+      return !(mx > hole.x0 && mx < hole.x1 && mz > hole.z0 && mz < hole.z1);
+    }));
+  }
   const p = g.attributes.position;
   const colors = new Float32Array(p.count * 3);
   const [grass, dry, earth, town, c] = ["#7f9a4c", "#b3a764", "#b98d5e", "#b9aa8d", "#fff"].map((v) => new Color(v));
@@ -58,6 +71,16 @@ function hills() {
   }
   g.setAttribute("color", new Float32BufferAttribute(colors, 3));
   g.computeVertexNormals();
+  return g;
+}
+const COARSE = 6;
+// The shelf of the parking has steep sides, so the ground is finer there.
+const FINE = { x0: GROUND.x0 + Math.floor((78 - GROUND.x0) / COARSE) * COARSE, x1: GROUND.x0 + Math.ceil((168 - GROUND.x0) / COARSE) * COARSE, z0: GROUND.z0 + Math.floor((-300 - GROUND.z0) / COARSE) * COARSE, z1: GROUND.z0 + Math.ceil((-54 - GROUND.z0) / COARSE) * COARSE };
+
+/** Lets a picture lie flat on the ground, once every 5 metres. */
+export function world(g: BufferGeometry) {
+  const [p, uv] = [g.attributes.position, g.attributes.uv];
+  for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / 5, p.getZ(i) / 5);
   return g;
 }
 
@@ -162,7 +185,7 @@ const PAINT = ["#ecd9b6", "#e8c9a4", "#dfe0cf", "#f0e3cb", "#d9b79a", "#cfd6cb",
 const BAY = 3.4;
 const RIM = 0.9; // the low wall around a flat roof
 
-const BLOCK_H = 3.8; // floors of the college blocks are taller
+export const BLOCK_H = 3.8; // floors of the college blocks are taller
 const baseOf = (b: Building) => (b.block ? height(b.block.door.x, b.block.door.z) + 0.08 : Math.min(...b.p.map(([x, z]) => height(x, z))) + 0.4);
 export const roofOf = (b: Building) => baseOf(b) + b.floors * (b.block ? BLOCK_H : FLOOR_H);
 
@@ -263,9 +286,83 @@ function blockWall(b: Building, [ax, az]: number[], [bx, bz]: number[], walls: P
   }
 }
 
+const C3 = { WHITE: new Color("#f6f5f1"), SLAB: new Color("#cfccc5"), FIN: new Color("#e9e7e1"), STAIN: new Color("#d6d2c8") };
+const [INNER, DIM] = ["#8f8b83", "#b9b9b4"].map((c) => new Color(c));
+/** One wall of C3, close to the photo: stained plaster, deep window boxes on slopes of concrete, brown steel windows. */
+function photoWall(b: Building, [ax, az]: number[], [bx, bz]: number[], plain: Pile) {
+  const { door, out: slab } = b.block!;
+  const base = baseOf(b);
+  const top = roofOf(b);
+  const len = Math.hypot(bx - ax, bz - az);
+  const [ux, uz] = [(bx - ax) / len, (bz - az) / len];
+  const at = (d: number, out: number, y: number) => [ax + ux * d - uz * out, y, az + uz * d + ux * out];
+  const flat = (d0: number, d1: number, y0: number, y1: number, out: number, c: Color, pile = plain, uv?: number[]) => pile.quad(at(d0, out, y0), at(d1, out, y0), at(d1, out, y1), at(d0, out, y1), c, uv);
+  /** plaster over one storey, with the rain marks starting at its top */
+  const plaster = (d0: number, d1: number, y0: number, y1: number, out: number, c = C3.WHITE, full = BLOCK_H) => flat(d0, d1, y0, y1, out, c, plain, [d0 / 16 + (b.id % 7) / 7, SKIN.wall[1] - (SKIN.wall[1] - SKIN.wall[0]) * Math.min(1, (y1 - y0) / full), d1 / 16 + (b.id % 7) / 7, SKIN.wall[1]]);
+  const edge = (d0: number, d1: number, y0: number, y1: number, out: number, c: Color) => flat(d0, d1, y0, y1, out, c, plain, [d0 / 16, SKIN.edge[0], d1 / 16, SKIN.edge[1]]);
+  /** a brown steel window, one of four */
+  const pane = (d0: number, d1: number, y0: number, y1: number, out: number, k: number, c = C3.WHITE) => flat(d0, d1, y0, y1, out, c, plain, [SKIN.windows[k % 4][0], SKIN.glass[0], SKIN.windows[k % 4][1], SKIN.glass[1]]);
+  const box = (d0: number, d1: number, y0: number, y1: number, out: number, c: Color) => {
+    flat(d0, d1, y0, y1, out, c);
+    plain.quad(at(d0, out, y1), at(d1, out, y1), at(d1, 0, y1), at(d0, 0, y1), c);
+    plain.quad(at(d0, 0, y0), at(d1, 0, y0), at(d1, out, y0), at(d0, out, y0), c);
+    plain.quad(at(d0, 0, y0), at(d0, out, y0), at(d0, out, y1), at(d0, 0, y1), c);
+    plain.quad(at(d1, out, y0), at(d1, 0, y0), at(d1, 0, y1), at(d1, out, y1), c);
+  };
+  for (let y = base; y > base - 14; y -= BLOCK_H) plaster(0, len, y - BLOCK_H, y, 0, C3.STAIN);
+  for (let f = 0; f < b.floors; f++) plaster(0, len, base + f * BLOCK_H, base + (f + 1) * BLOCK_H, 0);
+  flat(0, len, top, top + 0.55, 0, C3.WHITE);
+  plain.quad(at(0, 0.95, top), at(len, 0.95, top), at(len, 0, top + 0.6), at(0, 0, top + 0.6), TILE);
+  plain.quad(at(0, 0, top - 0.05), at(len, 0, top - 0.05), at(len, 0.95, top - 0.05), at(0, 0.95, top - 0.05), TILE);
+  const mid = (door.x - ax) * ux + (door.z - az) * uz;
+  const here = mid > 0 && mid < len && Math.abs((door.x - ax) * -uz + (door.z - az) * ux) < 0.5;
+  const balcony = here && len < 6; // C blocks have a plain wall here, D blocks an open stairwell
+  if (here) box(mid - 4, mid + 4, base + 2.75, base + 3.7, slab, C3.SLAB);
+  for (let f = 0; f < b.floors; f++) {
+    const y = base + f * BLOCK_H + 1.15;
+    if (balcony) {
+      if (f) {
+        flat(0, len, y, y + 1.9, 0.03, DARK);
+        box(0, len, y - 1.05, y, 0.3, C3.SLAB);
+      }
+      continue;
+    }
+    if (len < 5) continue;
+    const spans = here && !f ? [[0.4, mid - 4.1], [mid + 4.1, len - 0.4]] : [[0.4, len - 0.4]];
+    // upstairs the boxes are deep and stand on a slope of concrete, downstairs they sit on a thick wall
+    const deep = f ? 1.15 : 0.55;
+    const [lip, head] = [y - 0.16, y + 1.62];
+    for (const [from, to] of spans) {
+      const n = Math.round((to - from) / 1.75);
+      if (n < 1) continue;
+      const w = (to - from) / n;
+      if (f) {
+        plain.quad(at(from, 0.02, y - 1.15), at(to, 0.02, y - 1.15), at(to, deep, lip), at(from, deep, lip), C3.WHITE, [from / 16, SKIN.wall[0] + 0.005, to / 16, SKIN.wall[1] - 0.2]);
+        for (const [d, k] of [[from, 1], [to, -1]]) plain.tri(at(d, 0, y - 1.15), at(d, k > 0 ? deep : 0, lip), at(d, k > 0 ? 0 : deep, lip), C3.FIN);
+      } else {
+        plaster(from, to, base - 4, lip, deep - 0.06, C3.WHITE, 6);
+        for (const [d, k] of [[from, 1], [to, -1]]) plain.quad(...(k > 0 ? [at(d, 0, base - 4), at(d, deep - 0.06, base - 4), at(d, deep - 0.06, lip), at(d, 0, lip)] : [at(d, deep - 0.06, base - 4), at(d, 0, base - 4), at(d, 0, lip), at(d, deep - 0.06, lip)]) as [number[], number[], number[], number[]], C3.WHITE);
+      }
+      for (const [y0, y1] of [[lip, y], [head - 0.16, head]]) {
+        box(from, to, y0, y1, deep, C3.SLAB);
+        edge(from, to, y0, y1, deep + 0.006, C3.SLAB);
+      }
+      flat(from, to, y, head - 0.16, 0.02, INNER);
+      for (let i = 0; i <= n; i++) {
+        // every fifth fin is a thick one, like on the real thing
+        const thick = i % 5 && i < n ? 0.065 : 0.15;
+        const d = Math.min(to - thick, Math.max(from + thick, from + i * w));
+        box(d - thick, d + thick, y, head - 0.16, deep - 0.03, C3.FIN);
+        if (i < n) pane(d + thick + 0.14, d + w - 0.24, y + 0.04, head - 0.26, 0.05, (b.id + f * 5 + i * 3) % 7, f ? DIM : C3.WHITE);
+      }
+    }
+  }
+}
+
 function blocks() {
   const walls = new Pile();
   const plain = new Pile(); // roofs, ledges, plinths
+  const photo = new Pile();
   for (const b of BUILDINGS) {
     const tint = new Color(b.college ? "#efdcb8" : PAINT[b.id % PAINT.length]);
     const trim = b.college ? new Color("#a4472f") : tint.clone().multiplyScalar(0.72);
@@ -278,7 +375,8 @@ function blocks() {
       const [ax, az] = b.p[(i + 1) % n]; // the outline runs clockwise from above
       const [bx, bz] = b.p[i];
       if (b.block) {
-        blockWall(b, [ax, az], [bx, bz], walls, plain);
+        if (b.block.photo) photoWall(b, [ax, az], [bx, bz], photo);
+        else blockWall(b, [ax, az], [bx, bz], walls, plain);
         continue;
       }
       const len = Math.hypot(bx - ax, bz - az);
@@ -306,7 +404,7 @@ function blocks() {
       plain.tri(r, q, p, roof);
     }
   }
-  return { walls: walls.done(), plain: plain.done() };
+  return { walls: walls.done(), plain: plain.done(), photo: photo.done() };
 }
 
 const tank = join([[new CylinderGeometry(0.75, 0.8, 1.5, 18), 0, 0.95, 0], [new CylinderGeometry(0.3, 0.7, 0.25, 18), 0, 1.82, 0], [new CylinderGeometry(0.9, 0.9, 0.2, 12), 0, 0.1, 0]]);
@@ -315,24 +413,6 @@ const tanks: Place[] = BUILDINGS.filter((b) => b.id % 4).map((b) => {
   const k = Math.min(0.6, 2.2 / Math.hypot(b.mid.x - x, b.mid.z - z)); // just inside a corner
   return { x: x + (b.mid.x - x) * k, z: z + (b.mid.z - z) * k, y: roofOf(b) };
 });
-
-/* ---------- trees ---------- */
-
-const trunk = join([[new CylinderGeometry(0.13, 0.24, 3, 8), 0, 1.4, 0], [new CylinderGeometry(0.06, 0.11, 1.6, 6), 0.35, 3, 0.1, 0, 0, -0.6], [new CylinderGeometry(0.06, 0.1, 1.5, 6), -0.3, 3, -0.1, 0.2, 0, 0.6]]);
-function crown(seed: number, puffs: number, wide: number, high: number) {
-  const roll = dice(seed);
-  return join(
-    Array.from({ length: puffs }, (_, i): Part => {
-      const g = new IcosahedronGeometry(0.75 + roll() * 0.55, 1);
-      const a = i * 2.4;
-      const d = i ? wide * (0.5 + roll() * 0.5) : 0;
-      return [g.scale(1.25, 0.85, 1.25), Math.sin(a) * d, high + (i ? roll() * 1.3 : 0.9), Math.cos(a) * d];
-    }),
-  );
-}
-const CROWNS = [crown(3, 8, 1.7, 3.6), crown(17, 6, 1.1, 4), crown(41, 10, 2.3, 3.5)];
-const LEAVES = [["#4f7a35", "#5d8a3c", "#6b9440"], ["#7d9a45", "#6a8d3f", "#8aa24e"], ["#3f6b38", "#4a783d", "#577f3a"]];
-const planted = (kind?: number): Place[] => TREES.map((t, i) => ({ t, i })).filter(({ t }) => kind === undefined || t.kind === kind).map(({ t, i }) => ({ x: t.x, z: t.z, y: height(t.x, t.z) - 0.1, r: i, s: t.s * 1.15, color: kind === undefined ? undefined : LEAVES[kind][i % 3] }));
 
 /* ---------- all of it ---------- */
 
@@ -345,15 +425,14 @@ const sky = new ShaderMaterial({
 });
 
 export function Campus({ onWalk }: { onWalk: (e: ThreeEvent<MouseEvent>) => void }) {
-  const made = useMemo(() => ({ ground: hills(), dust: strips(1.3, 0.05, () => "#b89a72"), tar: strips(0, 0.08, (path) => (path ? "#c4a982" : "#66625f")), lawn: lawns(), stairs: stairs(), ...blocks() }), []);
+  const made = useMemo(() => ({ ground: hills({ x0: GROUND.x0, x1: GROUND.x0 + W, z0: GROUND.z0, z1: GROUND.z0 + D }, COARSE, FINE), shelf: hills(FINE, 1.5), dust: strips(1.3, 0.05, () => "#b89a72"), tar: world(strips(0, 0.08, (path) => (path ? "#c4a982" : "#7d7975"))), lawn: lawns(), stairs: stairs(), ...blocks() }), []);
   const bay = useMemo(facade, []);
   const speck = useMemo(() => {
     const t = grit();
     t.repeat.set(W / 7, D / 7);
     return t;
   }, []);
-  const trunks = useMemo(() => planted(), []);
-  const crowns = useMemo(() => CROWNS.map((_, k) => planted(k)), []);
+  const [skin, stones] = useMemo(() => [concrete(), gravel()], []);
   const dome = useRef<import("three").Mesh>(null);
   useFrame(({ camera }) => { dome.current!.position.copy(camera.position); });
   return (
@@ -361,16 +440,18 @@ export function Campus({ onWalk }: { onWalk: (e: ThreeEvent<MouseEvent>) => void
       <mesh ref={dome} material={sky} renderOrder={-1} frustumCulled={false}><sphereGeometry args={[700, 32, 16]} /></mesh>
       <group onClick={onWalk}>
         <mesh geometry={made.ground} receiveShadow><meshStandardMaterial vertexColors map={speck} roughness={1} /></mesh>
+        <mesh geometry={made.shelf} receiveShadow><meshStandardMaterial vertexColors map={speck} roughness={1} /></mesh>
         <mesh geometry={made.stairs} castShadow receiveShadow><meshStandardMaterial vertexColors roughness={0.9} side={DoubleSide} /></mesh>
         <mesh geometry={made.walls} castShadow receiveShadow><meshStandardMaterial vertexColors map={bay} roughness={0.85} /></mesh>
       </group>
       <mesh geometry={made.lawn} receiveShadow><meshStandardMaterial vertexColors roughness={1} polygonOffset polygonOffsetUnits={-2} /></mesh>
       <mesh geometry={made.dust} receiveShadow><meshStandardMaterial vertexColors roughness={1} polygonOffset polygonOffsetUnits={-4} /></mesh>
-      <mesh geometry={made.tar} receiveShadow><meshStandardMaterial vertexColors roughness={0.95} polygonOffset polygonOffsetUnits={-8} /></mesh>
+      <mesh geometry={made.tar} receiveShadow><meshStandardMaterial vertexColors map={stones} roughness={0.95} polygonOffset polygonOffsetUnits={-8} /></mesh>
       <mesh geometry={made.plain} castShadow receiveShadow><meshStandardMaterial vertexColors roughness={0.9} side={DoubleSide} /></mesh>
+      <mesh geometry={made.photo} castShadow receiveShadow><meshStandardMaterial vertexColors map={skin} roughness={0.9} side={DoubleSide} /></mesh>
       <Many geometry={tank} at={tanks}><meshStandardMaterial color="#23262a" roughness={0.5} /></Many>
-      <Many geometry={trunk} at={trunks}><meshStandardMaterial color="#6b5140" roughness={1} /></Many>
-      {CROWNS.map((g, k) => <Many key={k} geometry={g} at={crowns[k]}><meshStandardMaterial roughness={0.95} flatShading /></Many>)}
+      <Plants />
+      <Parking stones={stones} skin={skin} />
       <Many geometry={bed} at={beds}><meshStandardMaterial color="#6f6358" roughness={1} /></Many>
       <Many geometry={hedge} at={beds}><meshStandardMaterial color="#a9b93a" roughness={1} flatShading /></Many>
       <Wicket />
@@ -396,9 +477,39 @@ function Boards() {
       {side && [-1, 1].map((s) => <mesh key={s} position={[s * 4.06, 3.22, k.out / 2]} rotation-y={(s * Math.PI) / 2}><planeGeometry args={[k.out - 0.1, 0.95]} /><meshStandardMaterial map={side} roughness={0.7} /></mesh>)}
       {depts && <mesh position={[k.aside ?? 0, k.out > 3 ? 4.12 : 4.28, k.out > 3 ? k.out : 0.06]}><planeGeometry args={[1 + 3.6 * k.depts!.length, 0.8]} /><meshStandardMaterial map={depts} roughness={0.7} /></mesh>}
       {k.style === "ledge" && porch(k).map(([x, z, w]) => <mesh key={x} position={[x, 0.4, z]} castShadow receiveShadow><boxGeometry args={[w, 4.8, w]} /><meshStandardMaterial color="#efece4" roughness={0.9} /></mesh>)}
+      {k.photo && <Doors />}
       {k.style === "hall" && <Stage />}
     </group>
   ));
+}
+
+const posts = join([-3.7, -1.5, 1.5, 3.7].map((x): Part => [new BoxGeometry(0.34, 2.75, 0.3), x, 1.37, 0.17]));
+const panes = join([[-2.6, 1.86], [2.6, 1.86], [-0.68, 1.26], [0.68, 1.26]].map(([x, w]): Part => [new BoxGeometry(w, 2.5, 0.06), x, 1.3, 0.09]));
+const rims = join([[-2.6, 1.9], [2.6, 1.9], [-0.68, 1.3], [0.68, 1.3]].flatMap(([x, w]): Part[] => [0.06, 2.6].map((y): Part => [new BoxGeometry(w, 0.1, 0.12), x, y, 0.1]).concat([-1, 1].map((s): Part => [new BoxGeometry(0.07, 2.6, 0.12), x + (s * w) / 2, 1.3, 0.1]))));
+const papers = join([[-0.42, 0.12, 0.3], [-0.12, 0.08, 0.24], [0.16, 0.14, 0.26], [0.45, 0.02, 0.3], [-0.3, -0.24, 0.26], [0.1, -0.22, 0.3]].map(([x, y, w]): Part => [new PlaneGeometry(w, w * 1.3), x, y, 0]));
+const pot = join([[new CylinderGeometry(0.2, 0.14, 0.32, 14), 0, 0.16, 0]]);
+const shrub = join(Array.from({ length: 9 }, (_, i): Part => [new IcosahedronGeometry(0.15, 0), Math.sin(i * 2.4) * 0.2, 0.44 + (i % 4) * 0.13, Math.cos(i * 2.4) * 0.2]));
+/** Glass doors between wooden posts, a notice board and two plants. */
+function Doors() {
+  return (
+    <>
+      <mesh geometry={posts} castShadow receiveShadow><meshStandardMaterial color="#8a5a34" roughness={0.6} /></mesh>
+      <mesh geometry={panes}><meshStandardMaterial color="#1c2628" roughness={0.12} metalness={0.3} /></mesh>
+      <mesh geometry={rims}><meshStandardMaterial color="#d8d2c2" roughness={0.5} /></mesh>
+      <mesh position={[0, 0.03, 1.1]} receiveShadow><boxGeometry args={[8, 0.1, 2.2]} /><meshStandardMaterial color="#8f8c86" roughness={0.9} /></mesh>
+      <group position={[3, 1.55, 0.62]} rotation-y={-0.12}>
+        <mesh castShadow><boxGeometry args={[1.5, 0.95, 0.06]} /><meshStandardMaterial color="#1d1c1b" roughness={0.8} /></mesh>
+        <mesh geometry={papers} position-z={0.036}><meshStandardMaterial color="#e9dfe2" roughness={0.9} /></mesh>
+        {[-0.7, 0.7].map((x) => <mesh key={x} position={[x, -0.75, 0]} castShadow><boxGeometry args={[0.05, 1.5, 0.05]} /><meshStandardMaterial color="#1d1c1b" /></mesh>)}
+      </group>
+      {[-1.5, 1.9].map((x) => (
+        <group key={x} position={[x, 0.08, 0.62]}>
+          <mesh geometry={pot} castShadow><meshStandardMaterial color="#8f4a30" roughness={0.9} /></mesh>
+          <mesh geometry={shrub} castShadow><meshStandardMaterial color="#3f6b35" roughness={0.9} flatShading /></mesh>
+        </group>
+      ))}
+    </>
+  );
 }
 
 const gable = new ExtrudeGeometry(new Shape([[-9.5, 0], [9.5, 0], [9.5, 0.9], [5, 1.6], [0, 1.9], [-5, 1.6], [-9.5, 0.9]].map(([x, y]) => new Vector2(x, y))), { depth: 1.5, bevelEnabled: false });

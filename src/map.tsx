@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { BORDER, BUILDINGS, CREDIT, FIELDS, ROADS } from "../shared/campus.ts";
+import { BORDER, BUILDINGS, CREDIT, FIELDS, PARKING, ROADS } from "../shared/campus.ts";
 import { SHIRTS } from "../shared/protocol.ts";
 import { game, guests, jump, plan } from "./game.ts";
 
@@ -9,6 +9,7 @@ const land = (
   <>
     <polygon points={line(BORDER)} fill="#c9d2a0" />
     {FIELDS.map((f) => <polygon key={f.id} points={line(f.p)} fill="#93b56b" />)}
+    <polygon points={line(PARKING)} fill="#a9a6a0" />
     {ROADS.map((r, i) => <polyline key={i} points={line(r.p)} fill="none" stroke="#fffaf0" strokeWidth={r.w + 2} strokeLinejoin="round" strokeLinecap="round" />)}
     {BUILDINGS.map((b) => <polygon key={b.id} points={line(b.p)} fill={b.college ? "#a4472f" : "#c3a98b"} />)}
   </>

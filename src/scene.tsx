@@ -62,7 +62,7 @@ const fitting = () => {
 
 /** On the campus, comes closer when a building or a hill is in between. */
 function unblock(on: Vector3, eye: Vector3) {
-  const gap = wallNear(on.x, on.z, 1) ? 0.1 : 1; // window boxes stick out this far
+  const gap = wallNear(on.x, on.z, 1.4) ? 0.1 : 1.4; // window boxes stick out this far
   for (let i = 1; i <= 24; i++) {
     const t = i / 24;
     const [x, y, z] = [on.x + (eye.x - on.x) * t, on.y + (eye.y - on.y) * t, on.z + (eye.z - on.z) * t];
