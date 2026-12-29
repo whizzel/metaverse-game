@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { AVENUE, buildingAt, BUILDINGS, campus, CURB, ENTRIES, GATE, height, inBounds, land, PARKING, ROADS, roofOf, STEPS, TREES } from "./campus.ts";
+import { AVENUE, BANK, buildingAt, BUILDINGS, campus, CURB, ENTRIES, GATE, height, inBounds, land, PARKING, ROADS, roofOf, STEPS, TREES } from "./campus.ts";
 import { sees } from "../src/sight.ts";
 import { cafe, clear, DOOR, free, route, SEATS, step } from "./room.ts";
 
@@ -123,4 +123,11 @@ test("a name shows when you see the place, not through a building", () => {
   const name = (b: (typeof BUILDINGS)[number]) => ({ ...b.block!.door, y: roofOf(b) + 1.6, b });
   assert.ok(sees(eye, name(block("C-3"))), "C3 from the road in front of it");
   assert.ok(!sees(eye, name(block("D-2"))), "D2 is behind C2 and up the hill");
+});
+
+test("three steps lead from the parking to C3, and a path to the bank", () => {
+  assert.ok(campus.clear({ x: 132, z: -152 }, { x: 144.5, z: -152 }));
+  const up = STEPS.find((f) => !f.name)!;
+  assert.equal(new Set(up.levels.map((y) => y.toFixed(3))).size, 3);
+  assert.ok(campus.clear({ x: 158, z: BANK.z }, { x: BANK.x - 1.2, z: BANK.z }));
 });

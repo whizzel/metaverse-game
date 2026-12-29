@@ -315,8 +315,8 @@ export const concrete = () => {
       c.ellipse(roll() * 2048, roll() * 380, 20 + roll() * 110, 6 + roll() * 26, 0, 0, 7);
       c.fill();
     }
-    for (let i = 0; i < 300; i++) streak(roll() * 2048, 0, 2 + roll() * 16, 60 + roll() * 260, 0.04 + roll() * 0.11);
-    for (let i = 0; i < 26; i++) streak(roll() * 2048, 0, 20 + roll() * 70, 120 + roll() * 230, 0.09 + roll() * 0.1);
+    for (let i = 0; i < 300; i++) streak(roll() * 2048, 0, 2 + roll() * 16, 60 + roll() * 260, 0.03 + roll() * 0.06);
+    for (let i = 0; i < 26; i++) streak(roll() * 2048, 0, 20 + roll() * 70, 120 + roll() * 230, 0.05 + roll() * 0.07);
     // slab edge: black mould that eats into the paint from above
     c.fillStyle = "#e4e0d8";
     c.fillRect(0, 386, 2048, 122);
@@ -440,4 +440,21 @@ export const gateBoard = () =>
     c.fillText("SINHGAD INSTITUTES", 1024, 92);
     c.font = `700 56px ${TEXT}`;
     c.fillText("VADGAON CAMPUS", 1024, 198);
+  });
+/** A plain painted board with lines of text: [text, size, y]. */
+export const plate = (w: number, h: number, back: string, ink: string, lines: [text: string, size: number, y: number][]) =>
+  board(w, h, back, (c) => {
+    c.fillStyle = ink;
+    for (const [text, size, y] of lines) {
+      c.font = `800 ${size}px ${TEXT}`;
+      c.fillText(text, w / 2, y, w - 40);
+    }
+  });
+/** Red and white stripes of an awning. */
+export const stripes = () =>
+  sheet(256, 32, (c) => {
+    for (let i = 0; i < 16; i++) {
+      c.fillStyle = i % 2 ? "#efe9de" : "#c0322b";
+      c.fillRect(i * 16, 0, 16, 32);
+    }
   });
