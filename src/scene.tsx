@@ -2,7 +2,7 @@ import { Environment, Lightformer } from "@react-three/drei";
 import { Canvas, type ThreeEvent, useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { type DirectionalLight, type Group, MathUtils, type Mesh, type MeshBasicMaterial, type PerspectiveCamera, Vector3 } from "three";
-import { buildingAt, height } from "../shared/campus.ts";
+import { height, wallNear } from "../shared/campus.ts";
 import { HEAR } from "../shared/plan.ts";
 import { HALF, SEATS } from "../shared/room.ts";
 import { Campus, Daylight, HAZE, roofOf } from "./campus.tsx";
@@ -52,7 +52,7 @@ function useLook() {
   }, [el]);
 }
 
-/** Where you try on clothes: on the road in front of the college, or at the canteen door. */
+/** Where you try on clothes: on the road in front of the college, or at the café door. */
 const fitting = () => {
   if (game.place === "cafe") return { you: { x: -8.2, z: 0.2, r: -Math.PI / 2 }, eye: new Vector3(-11.6, 1.5, 0.2), to: new Vector3(-6, 1.02, 0.2) };
   const { x, z, r } = plan().start;
@@ -62,10 +62,11 @@ const fitting = () => {
 
 /** On the campus, comes closer when a building or a hill is in between. */
 function unblock(on: Vector3, eye: Vector3) {
+  const gap = wallNear(on.x, on.z, 1) ? 0.1 : 1; // window boxes stick out this far
   for (let i = 1; i <= 24; i++) {
     const t = i / 24;
     const [x, y, z] = [on.x + (eye.x - on.x) * t, on.y + (eye.y - on.y) * t, on.z + (eye.z - on.z) * t];
-    const b = buildingAt(x, z);
+    const b = wallNear(x, z, gap);
     if ((b && y < roofOf(b) + 1.4) || y < height(x, z) + 0.3) return Math.max(0.12, (i - 1.5) / 24);
   }
   return 1;
@@ -106,7 +107,7 @@ function Camera() {
       const flat = Math.cos(pitch) * far;
       return c.eye.set(c.on.x + Math.sin(game.yaw) * flat, c.on.y + Math.sin(pitch) * far, c.on.z + Math.cos(game.yaw) * flat);
     };
-    const pitch = cafe ? view.pitch : view.pitch - 0.2;
+    const pitch = cafe ? view.pitch : view.pitch - 0.27;
     if (cafe || !inside) orbit(pitch);
     else {
       // With a wall right behind you the camera goes up first, and only then closer.
@@ -120,9 +121,9 @@ function Camera() {
     camera.position.copy(c.fit.eye).lerp(c.eye, k);
     c.to.copy(c.fit.to);
     if (tall) c.to.y -= cafe ? 0.7 : 1.9; // on a phone the sign covers the lower half
-    if (!cafe) c.on.y += far * 0.07; // a little sky
+    if (!cafe) c.on.y += far * 0.12; // a little sky
     camera.lookAt(c.to.lerp(c.on, k));
-    if (!cafe) c.on.y -= far * 0.07;
+    if (!cafe) c.on.y -= far * 0.12;
     // The sign covers the left of a wide screen before you enter, so you stand to the right of it.
     const cam = camera as PerspectiveCamera;
     if (!tall && k < 1) cam.setViewOffset(size.width, size.height, -size.width * 0.17 * (1 - k), 0, size.width, size.height);

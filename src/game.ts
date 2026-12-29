@@ -87,7 +87,7 @@ export function goTo(place: PlaceName) {
   const old = ws;
   ws = null;
   old?.close();
-  // Back out of the canteen you should be at its door, however long you sat there.
+  // Back out of the food court you should be at its door, however long you sat there.
   spot = place === "campus" ? PLANS.campus.landmarks.findIndex((l) => l.door === game.place) : undefined;
   game.place = place;
   game.status = "entering";

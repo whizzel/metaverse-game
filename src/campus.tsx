@@ -2,11 +2,11 @@ import { Html } from "@react-three/drei";
 import { type ThreeEvent, useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
 import { BackSide, BufferGeometry, Color, ConeGeometry, CylinderGeometry, type DirectionalLight, DoubleSide, Float32BufferAttribute, IcosahedronGeometry, PlaneGeometry, ShaderMaterial, ShapeUtils, Vector2 } from "three";
-import { BUILDINGS, type Building, CRICKET, edgeNear, FIELDS, FLOOR_H, GROUND, height, inBounds, ROADS, TREES } from "../shared/campus.ts";
+import { BUILDINGS, type Building, CRICKET, edgeNear, FIELDS, FLOOR_H, GATE, GATE_PARTS, GROUND, height, inBounds, ROADS, TREES } from "../shared/campus.ts";
 import { dice, type Spot } from "../shared/plan.ts";
 import { type Guest, game, plan, useGame } from "./game.ts";
 import { join, Many, type Part, type Place } from "./furniture.tsx";
-import { facade, grit } from "./paint.ts";
+import { boards, facade, gateBoard, grit, nameBoard } from "./paint.ts";
 
 export const HAZE = "#cfdfe2";
 
@@ -111,7 +111,69 @@ const PAINT = ["#ecd9b6", "#e8c9a4", "#dfe0cf", "#f0e3cb", "#d9b79a", "#cfd6cb",
 const BAY = 3.4;
 const RIM = 0.9; // the low wall around a flat roof
 
-export const roofOf = (b: Building) => Math.min(...b.p.map(([x, z]) => height(x, z))) + 0.4 + b.floors * FLOOR_H;
+const BLOCK_H = 3.8; // floors of the college blocks are taller
+const baseOf = (b: Building) => (b.block ? height(b.block.door.x, b.block.door.z) + 0.08 : Math.min(...b.p.map(([x, z]) => height(x, z))) + 0.4);
+export const roofOf = (b: Building) => baseOf(b) + b.floors * (b.block ? BLOCK_H : FLOOR_H);
+
+const [WHITE, SLAB, FIN, STAIN, TILE, DARK] = ["#efece4", "#cfcabd", "#dedad0", "#b9b1a1", "#5b4238", "#8a7d6a"].map((c) => new Color(c));
+const GLASS = [48 / 256, 72 / 256, 208 / 256, 194 / 256]; // the window in the facade picture
+
+/** One wall of a college block, after photos of the real ones: rows of deep concrete boxes with a window in each. */
+function blockWall(b: Building, [ax, az]: number[], [bx, bz]: number[], walls: Pile, plain: Pile) {
+  const { code, door, out: slab } = b.block!;
+  const base = baseOf(b);
+  const top = roofOf(b);
+  const len = Math.hypot(bx - ax, bz - az);
+  const [ux, uz] = [(bx - ax) / len, (bz - az) / len];
+  const at = (d: number, out: number, y: number) => [ax + ux * d - uz * out, y, az + uz * d + ux * out];
+  const flat = (d0: number, d1: number, y0: number, y1: number, out: number, c: Color, pile = plain, uv?: number[]) => pile.quad(at(d0, out, y0), at(d1, out, y0), at(d1, out, y1), at(d0, out, y1), c, uv);
+  const box = (d0: number, d1: number, y0: number, y1: number, out: number, c: Color) => {
+    flat(d0, d1, y0, y1, out, c);
+    plain.quad(at(d0, out, y1), at(d1, out, y1), at(d1, 0, y1), at(d0, 0, y1), c);
+    plain.quad(at(d0, 0, y0), at(d1, 0, y0), at(d1, out, y0), at(d0, out, y0), c);
+    plain.quad(at(d0, 0, y0), at(d0, out, y0), at(d0, out, y1), at(d0, 0, y1), c);
+    plain.quad(at(d1, out, y0), at(d1, 0, y0), at(d1, 0, y1), at(d1, out, y1), c);
+  };
+  const tiled = code[0] === "C"; // only these have the brown tiles along the roof
+  flat(0, len, base - 14, base + 0.7, 0, STAIN);
+  flat(0, len, base + 0.7, top + (tiled ? 0.55 : RIM), 0, WHITE);
+  if (tiled) {
+    plain.quad(at(0, 0.95, top), at(len, 0.95, top), at(len, 0, top + 0.6), at(0, 0, top + 0.6), TILE);
+    plain.quad(at(0, 0, top - 0.05), at(len, 0, top - 0.05), at(len, 0.95, top - 0.05), at(0, 0.95, top - 0.05), TILE);
+  }
+  const mid = (door.x - ax) * ux + (door.z - az) * uz;
+  const here = mid > 0 && mid < len && Math.abs((door.x - ax) * -uz + (door.z - az) * ux) < 0.5;
+  const balcony = here && len < 6; // C blocks have a plain wall here, D blocks an open stairwell
+  if (here) {
+    box(mid - 4, mid + 4, base + 2.75, base + 3.7, slab, SLAB);
+    flat(mid - 1.5, mid + 1.5, base, base + 2.6, 0.03, DARK);
+    if (!balcony) for (const s of [-1, 1]) flat(mid + s * 2.6 - 0.95, mid + s * 2.6 + 0.95, base + 0.8, base + 2.5, 0.03, WHITE, walls, GLASS);
+  }
+  for (let f = 0; f < b.floors; f++) {
+    const y = base + f * BLOCK_H + 1.15;
+    if (balcony) {
+      if (f) {
+        flat(0, len, y, y + 1.9, 0.03, DARK);
+        box(0, len, y - 1.05, y, 0.3, SLAB);
+      }
+      continue;
+    }
+    if (len < 5) continue;
+    const spans = here && !f ? [[0.4, mid - 4.1], [mid + 4.1, len - 0.4]] : [[0.4, len - 0.4]];
+    for (const [from, to] of spans) {
+      const n = Math.round((to - from) / 1.65);
+      if (n < 1) continue;
+      const w = (to - from) / n;
+      box(from, to, y - 0.14, y, 0.75, SLAB);
+      box(from, to, y + 1.4, y + 1.52, 0.75, SLAB);
+      for (let i = 0; i <= n; i++) {
+        const d = from + i * w;
+        box(d - 0.06, d + 0.06, y, y + 1.4, 0.72, FIN);
+        if (i < n) flat(d + 0.2, d + w - 0.2, y + 0.05, y + 1.35, 0.03, WHITE, walls, GLASS);
+      }
+    }
+  }
+}
 
 function blocks() {
   const walls = new Pile();
@@ -121,12 +183,16 @@ function blocks() {
     const trim = b.college ? new Color("#a4472f") : tint.clone().multiplyScalar(0.72);
     const roof = new Color("#b9ada0");
     const top = roofOf(b);
-    const base = top - b.floors * FLOOR_H;
+    const base = baseOf(b);
     const rim = top + RIM;
     const n = b.p.length;
     for (let i = 0; i < n; i++) {
       const [ax, az] = b.p[(i + 1) % n]; // the outline runs clockwise from above
       const [bx, bz] = b.p[i];
+      if (b.block) {
+        blockWall(b, [ax, az], [bx, bz], walls, plain);
+        continue;
+      }
       const len = Math.hypot(bx - ax, bz - az);
       const [ox, oz] = [(az - bz) / len, (bx - ax) / len]; // out of the wall
       const bays = Math.round(len / BAY);
@@ -217,8 +283,69 @@ export function Campus({ onWalk }: { onWalk: (e: ThreeEvent<MouseEvent>) => void
       <Many geometry={trunk} at={trunks}><meshStandardMaterial color="#6b5140" roughness={1} /></Many>
       {CROWNS.map((g, k) => <Many key={k} geometry={g} at={crowns[k]}><meshStandardMaterial roughness={0.95} flatShading /></Many>)}
       <Wicket />
+      <MainGate />
+      <Boards />
       <Signs />
     </>
+  );
+}
+
+/** The name over each door, and the block and department above it. */
+function Boards() {
+  const made = useMemo(() => BUILDINGS.filter((b) => b.block).map((b) => {
+    const { door, code, dept, out } = b.block!;
+    const n = b.p.findIndex(([bx, bz], i) => {
+      const [ax, az] = b.p[(i + 1) % b.p.length];
+      const len = Math.hypot(bx - ax, bz - az);
+      const along = ((door.x - ax) * (bx - ax) + (door.z - az) * (bz - az)) / len;
+      return along > 0 && along < len && Math.abs(((door.x - ax) * (az - bz) + (door.z - az) * (bx - ax)) / len) < 0.5;
+    });
+    const [[bx, bz], [ax, az]] = [b.p[n], b.p[(n + 1) % b.p.length]];
+    return { code, door, y: baseOf(b), r: Math.atan2(az - bz, bx - ax), out: out + 0.06, over: code[0] === "C" ? 0.06 : out, dept: boards(code, dept) };
+  }), []);
+  const name = useMemo(nameBoard, []);
+  return made.map((b) => (
+    <group key={b.code} position={[b.door.x, b.y, b.door.z]} rotation-y={b.r}>
+      <mesh position={[0, 3.22, b.out]}><planeGeometry args={[7.6, 0.95]} /><meshStandardMaterial map={name} roughness={0.7} /></mesh>
+      <mesh position={[0, b.over > 1 ? 4.12 : 4.28, b.over]}><planeGeometry args={[4.6, 0.8]} /><meshStandardMaterial map={b.dept} roughness={0.7} /></mesh>
+    </group>
+  ));
+}
+
+const bars = join(Array.from({ length: 15 }, (_, i): Part => [new CylinderGeometry(0.022, 0.022, 2.1, 6), 0, 1.2, -1.82 + i * 0.26]));
+/** ponytail: the place is right, the look is made up. Rebuild it from a photo when there is one. */
+function MainGate() {
+  const board = useMemo(gateBoard, []);
+  const y = height(GATE.x, GATE.z);
+  const { pillars, leaves, walls, cabin: [[cx, cz, cw]] } = GATE_PARTS;
+  const paint = <meshStandardMaterial color="#efece4" roughness={0.9} />;
+  const stone = <meshStandardMaterial color="#8d3b2a" roughness={0.9} />;
+  const iron = <meshStandardMaterial color="#1d1f21" roughness={0.6} />;
+  return (
+    <group position={[GATE.x, y, GATE.z]} rotation-y={GATE.r}>
+      {pillars.map(([x, z, w]) => (
+        <group key={x} position={[x, 0, z]}>
+          <mesh position-y={2.4} castShadow receiveShadow><boxGeometry args={[w, 6.4, w]} />{paint}</mesh>
+          <mesh position-y={0.1} castShadow receiveShadow><boxGeometry args={[w + 0.16, 2.2, w + 0.16]} />{stone}</mesh>
+        </group>
+      ))}
+      <mesh position-y={5.9} castShadow receiveShadow><boxGeometry args={[11.6, 1.5, 0.9]} />{paint}</mesh>
+      <mesh position-y={6.72} castShadow><boxGeometry args={[12, 0.16, 1.3]} />{stone}</mesh>
+      {[0, Math.PI].map((r) => <mesh key={r} rotation-y={r} position={[0, 5.9, r ? -0.47 : 0.47]}><planeGeometry args={[10.6, 1.25]} /><meshStandardMaterial map={board} roughness={0.7} /></mesh>)}
+      {leaves.map(([x, z, , d]) => (
+        <group key={x} position={[x, 0, z]}>
+          <mesh geometry={bars} castShadow>{iron}</mesh>
+          {[0.3, 1.2, 2.2].map((h) => <mesh key={h} position-y={h} castShadow><boxGeometry args={[0.06, 0.07, d]} />{iron}</mesh>)}
+        </group>
+      ))}
+      {walls.map(([x, z, w, d]) => <mesh key={x} position={[x, 0.4, z]} castShadow receiveShadow><boxGeometry args={[w, 3, d]} />{paint}</mesh>)}
+      <group position={[cx, 0, cz]}>
+        <mesh position-y={1} castShadow receiveShadow><boxGeometry args={[cw, 3.4, cw]} />{paint}</mesh>
+        <mesh position-y={2.76} castShadow><boxGeometry args={[cw + 0.8, 0.14, cw + 0.8]} />{stone}</mesh>
+        <mesh position-y={1.6}><boxGeometry args={[cw + 0.04, 0.95, cw - 0.7]} /><meshStandardMaterial color="#33454d" roughness={0.25} /></mesh>
+        <mesh position-y={1.6}><boxGeometry args={[cw - 0.7, 0.95, cw + 0.04]} /><meshStandardMaterial color="#33454d" roughness={0.25} /></mesh>
+      </group>
+    </group>
   );
 }
 
@@ -254,7 +381,7 @@ function Signs() {
     const b = BUILDINGS.find((x) => x.mid === l.at);
     // on the wall that faces the road, about where a real board would hang
     const at = b ? edgeNear(b, l) : l.at;
-    return <Sign key={l.name} name={l.name} at={at} y={height(at.x, at.z) + 5.6} me={me} />;
+    return <Sign key={l.name} name={l.name} at={at} y={b?.block ? roofOf(b) + 1.6 : height(at.x, at.z) + (l.at === GATE ? 7.6 : 5.6)} me={me} />;
   });
 }
 function Sign({ name, at, y, me }: { name: string; at: Spot; y: number; me: Guest }) {

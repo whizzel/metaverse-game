@@ -125,7 +125,7 @@ function Inside() {
   return (
     <>
       <header className="top">
-        <strong>{outside ? "Campus Walk" : "Canteen"}</strong>
+        <strong>{outside ? "Campus Walk" : "Foodcourt"}</strong>
         <span>{guests.size === 1 ? "Just you so far" : `${guests.size} people here`}</span>
         {outside ? <button type="button" onClick={() => setMap(true)}>Map</button> : <button type="button" onClick={() => goTo("campus")}>Go outside</button>}
         <button type="button" onClick={copy}>{copied ? "Copied" : "Invite"}</button>
@@ -137,7 +137,7 @@ function Inside() {
       {map && <CampusMap onClose={() => setMap(false)} />}
       {game.here && !help && <p className="here">{game.here.name}</p>}
       <div className="talk">
-        {game.here?.door && <button type="button" className="go enter" onClick={() => goTo(game.here!.door!)}>Go into the {game.here.name.toLowerCase()}</button>}
+        {game.here?.door && <button type="button" className="go enter" onClick={() => goTo(game.here!.door!)}>Go into {game.here.name}</button>}
         <ol className="log" ref={log} aria-live="polite" tabIndex={lines.length > 3 ? 0 : -1} aria-label="What you heard">
           {lines.map((l) => <li key={l.n}><i style={{ background: SHIRTS[l.shirt] }} /><b>{l.mine ? "You" : l.name}</b> {l.text}</li>)}
         </ol>

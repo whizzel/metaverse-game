@@ -230,3 +230,40 @@ export const grit = () => {
   t.wrapS = t.wrapT = RepeatWrapping;
   return t;
 };
+
+const BLUE = "#1f3f86";
+const board = (w: number, h: number, back: string, draw: (c: CanvasRenderingContext2D) => void) =>
+  sheet(w, h, (c) => {
+    c.fillStyle = back;
+    c.fillRect(0, 0, w, h);
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    draw(c);
+  });
+export const nameBoard = () =>
+  board(2048, 256, "#e3e5e6", (c) => {
+    c.fillStyle = BLUE;
+    c.font = `800 136px ${TEXT}`;
+    c.fillText("SINHGAD COLLEGE OF ENGINEERING", 1024, 134, 1940);
+  });
+export const boards = (code: string, dept: string) =>
+  board(1104, 192, "#c3cacc", (c) => {
+    c.fillStyle = "#14234f";
+    c.fillRect(0, 0, 210, 192);
+    c.fillStyle = "#fff";
+    c.font = `800 92px ${TEXT}`;
+    c.fillText(code, 105, 100);
+    c.fillStyle = "#14234f";
+    c.font = `750 46px ${TEXT}`;
+    c.fillText("DEPARTMENT OF", 657, 62);
+    c.font = `750 56px ${TEXT}`;
+    c.fillText(dept.toUpperCase(), 657, 130, 850);
+  });
+export const gateBoard = () =>
+  board(2048, 242, "#efece4", (c) => {
+    c.fillStyle = BLUE;
+    c.font = `800 128px ${TEXT}`;
+    c.fillText("SINHGAD INSTITUTES", 1024, 92);
+    c.font = `700 56px ${TEXT}`;
+    c.fillText("VADGAON CAMPUS", 1024, 198);
+  });
