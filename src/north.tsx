@@ -3,13 +3,14 @@ import { BoxGeometry, type CanvasTexture, Color, ConeGeometry, CylinderGeometry,
 import { baseOf, BLOCK_H, BUILDINGS, COURTS, CRICKET, doorway, FORECOURT, height, land, POOL, POOL_WALL, RING, roofOf, SHED, SPRINGDALE_WALL, SUNSET, TEMPLE, TEMPLE_PARTS } from "../shared/campus.ts";
 import { Pile } from "./campus.tsx";
 import { join, Many, type Part, type Place } from "./furniture.tsx";
+import { Bend } from "./bend.tsx";
 import { pierced, plate, shutter } from "./paint.ts";
 import { gravel, wall } from "./parking.tsx";
 import { Hedge } from "./plants.tsx";
 
 /** Everything around Dental: its front, the temple, the sunset point, the grounds, the courts, the pool and the pink building. */
 
-const Box = ({ at, size, color, rough = 0.9, r = 0 }: { at: [number, number, number]; size: [number, number, number]; color: string; rough?: number; r?: number }) => (
+export const Box = ({ at, size, color, rough = 0.9, r = 0 }: { at: [number, number, number]; size: [number, number, number]; color: string; rough?: number; r?: number }) => (
   <mesh position={at} rotation-x={r} castShadow receiveShadow><boxGeometry args={size} /><meshStandardMaterial color={color} roughness={rough} /></mesh>
 );
 
@@ -54,10 +55,8 @@ function Front() {
   );
 }
 
-const pot = join([[new CylinderGeometry(0.21, 0.14, 0.32, 12), 0, 0.16, 0]]);
-const plant = join(Array.from({ length: 10 }, (_, i): Part => [new SphereGeometry(0.16, 5, 4), Math.sin(i * 2.4) * 0.2, 0.46 + (i % 4) * 0.12, Math.cos(i * 2.4) * 0.2]));
-const bars = (w: number, h: number) => join([...Array.from({ length: Math.round(w / 0.16) + 1 }, (_, i): Part => [new BoxGeometry(0.03, h, 0.03), i * 0.16 - w / 2, h / 2, 0]), [new BoxGeometry(w, 0.05, 0.05), 0, h - 0.15, 0], [new BoxGeometry(w, 0.05, 0.05), 0, 0.2, 0]]);
-const gate = bars(4.6, 2.2);
+export const pot = join([[new CylinderGeometry(0.21, 0.14, 0.32, 12), 0, 0.16, 0]]);
+export const plant = join(Array.from({ length: 10 }, (_, i): Part => [new SphereGeometry(0.16, 5, 4), Math.sin(i * 2.4) * 0.2, 0.46 + (i % 4) * 0.12, Math.cos(i * 2.4) * 0.2]));
 const mesh = join(Array.from({ length: 63 }, (_, i): Part[] => [1, -1].map((s): Part => [new BoxGeometry(0.02, 1.8, 0.02), (i / 62 - 0.5) * 12, 1.9, 0, 0, 0, s * 0.7])).flat());
 /** Hanuman temple: a maroon room on a plinth, lit inside, with a white stepped roof and a flag. */
 function Temple() {
@@ -99,10 +98,10 @@ function Temple() {
           <mesh geometry={plant} castShadow><meshStandardMaterial color="#4c7a35" roughness={0.9} flatShading /></mesh>
         </group>
       ))}
-      {/* the notice pillar, the gate of the ground, the wall with a fence */}
+      {/* the notice pillar, the wall with a fence */}
       <Box at={[-5.9, 0.9, 0.2]} size={[pw, 3, 0.6]} color="#e8e4da" />
       <Box at={[-5.9, 1.1, 0.51]} size={[1.1, 1.7, 0.04]} color="#22262a" rough={0.5} />
-      <mesh geometry={gate} position={[-9.4, 0, 0.2]} castShadow><meshStandardMaterial color="#1c1d1f" roughness={0.6} /></mesh>
+      <Box at={[-4.6, 0.75, 0.2]} size={[1, 1.5, 0.3]} color="#e8e4da" />
       <Box at={[8.7, 0.1, -0.1]} size={[12.4, 1.9, 0.3]} color="#a59d8f" />
       <mesh geometry={mesh} position={[8.7, 0, -0.1]}><meshStandardMaterial color="#55585a" roughness={0.6} /></mesh>
       {[-6, -2, 2, 6].map((s) => <Box key={s} at={[8.7 + s, 1.9, -0.1]} size={[0.07, 2, 0.07]} color="#3a3c3e" />)}
@@ -122,8 +121,8 @@ function Railing() {
       pile.quad(at(a0, y1, half), at(a1, y1, half), at(a1, y1, -half), at(a0, y1, -half), t);
     };
     const [black, yellow] = [new Color("#1d1e20"), new Color("#e0a93a")];
-    for (let i = 0; i < 20; i++) for (const y of [0.35, 0.72, 1.1]) bar(-5.5 + i * 0.55, -4.95 + i * 0.55, y, y + 0.09, 0.045, i % 2 ? black : yellow);
-    for (let i = 0; i <= 5; i++) bar(-5.5 + i * 2.18, -5.4 + i * 2.18, -0.6, 1.25, 0.05, yellow);
+    for (let i = 0; i < 12; i++) for (const y of [0.35, 0.72, 1.1]) bar(-3.3 + i * 0.55, -2.75 + i * 0.55, y, y + 0.09, 0.045, i % 2 ? black : yellow);
+    for (let i = 0; i <= 3; i++) bar(-3.3 + i * 2.17, -3.2 + i * 2.17, -0.6, 1.25, 0.05, yellow);
     return pile.done();
   }, [x, z, r]);
   return <mesh geometry={rail} castShadow><meshStandardMaterial vertexColors roughness={0.55} side={DoubleSide} /></mesh>;
@@ -285,6 +284,7 @@ export function North({ stones }: { stones: CanvasTexture }) {
       <mesh geometry={tar} receiveShadow><meshStandardMaterial vertexColors map={stones} roughness={0.95} polygonOffset polygonOffsetUnits={-6} /></mesh>
       <Temple />
       <Railing />
+      <Bend stones={stones} />
       {COURTS.map((c, k) => <Court key={c.x} {...c} k={k} />)}
       <Pool />
       <NorthCluster />

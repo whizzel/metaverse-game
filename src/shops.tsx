@@ -13,7 +13,7 @@ import { gravel, wall } from "./parking.tsx";
 type Shop = { name?: string; back?: string; ink?: string; kind: "shut" | "glass" | "open"; garland?: boolean };
 /** From west to east. Bays whose board nobody can read on the pictures have none. */
 const BAYS: Shop[][] = [
-  [{ name: "LAUNDRY", back: "#8b2f2f", ink: "#f6efe4", kind: "shut" }, { name: "SNACKS CENTRE", back: "#8f2a22", ink: "#f3ead6", kind: "open" }, { kind: "shut" }],
+  [{ name: "LAUNDRY", back: "#8b2f2f", ink: "#f6efe4", kind: "shut" }, { kind: "shut" }, { kind: "shut" }],
   [{ name: "MEDICAL STORES", back: "#f4f1ea", ink: "#b82424", kind: "glass" }, { kind: "shut" }, { name: "STATIONERY & GENERAL STORES", back: "#a83226", ink: "#fff", kind: "open" }],
   [{ kind: "shut" }, { name: "CAMPUS CLINIC", back: "#2b5fa8", ink: "#fff", kind: "glass" }],
   [{ kind: "open" }, { kind: "shut" }],

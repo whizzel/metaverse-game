@@ -87,6 +87,25 @@ test("Dental stands by a road that is almost level", () => {
   assert.ok(Math.max(...ys) - Math.min(...ys) < 3, ys.map((y) => y.toFixed(1)).join(" "));
 });
 
+test("the gate next to Manju is the only way into SpringDale", () => {
+  // walk everywhere you can from the football ground, a metre at a time
+  const reach = (shut: boolean) => {
+    const seen = new Set(["150,-366"]);
+    const todo = [[150, -366]];
+    for (let q = todo.pop(); q; q = todo.pop()) for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const [x, z] = [q[0] + dx, q[1] + dz];
+      const k = `${x},${z}`;
+      if (seen.has(k) || x < 60 || x > 262 || z < -450 || z > -300 || (shut && z === -323 && x > 198 && x < 207) || !campus.clear({ x: q[0], z: q[1] }, { x, z })) continue;
+      seen.add(k);
+      todo.push([x, z]);
+    }
+    return seen;
+  };
+  const [open, shut] = [reach(false), reach(true)];
+  for (const out of ["98,-395", "150,-315", "202,-317", "150,-450"]) assert.ok(!shut.has(out), `a hole in the wall, to ${out}`);
+  assert.ok(open.has("202,-317") && shut.has("217,-352") && shut.has("202,-392"), "the gate, the pool and the school");
+});
+
 test("two low round steps lead from the road to the coloured steps", () => {
   const up = [161, 163.3, 165].map((x) => height(x, PLAZA.z));
   assert.ok(Math.abs(up[1] - PLAZA.y - PLAZA.rise) < 1e-9 && Math.abs(up[2] - PLAZA.y - 2 * PLAZA.rise) < 1e-9);
