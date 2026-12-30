@@ -1,6 +1,6 @@
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { LOOKS, NAME_MAX, SHIRTS, TEXT_MAX } from "../shared/protocol.ts";
-import { changed, enter, game, goTo, guests, leave, outfit, room, say, stand, useGame, wave } from "./game.ts";
+import { changed, enter, game, goTo, guests, leave, outfit, room, say, stage, stand, useGame, wave } from "./game.ts";
 import { CampusMap } from "./map.tsx";
 import { Scene } from "./scene.tsx";
 
@@ -16,7 +16,7 @@ export function App() {
   }, []);
   return (
     <>
-      <div className="stage">{ready && <Scene />}</div>
+      <div className="stage" ref={stage}>{ready && <Scene />}</div>
       {game.status === "outside" || game.status === "full" ? <Door /> : game.status === "entering" ? <p className="note" role="status">On the way…</p> : <Inside key={game.place} />}
     </>
   );

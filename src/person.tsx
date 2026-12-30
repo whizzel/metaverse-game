@@ -3,7 +3,7 @@ import { useFrame } from "@react-three/fiber";
 import { useRef } from "react";
 import { CapsuleGeometry, DoubleSide, type Group, LatheGeometry, MathUtils, SphereGeometry, TorusGeometry, Vector2 } from "three";
 import { SHIRTS } from "../shared/protocol.ts";
-import { type Guest, game, plan } from "./game.ts";
+import { type Guest, game, plan, stage } from "./game.ts";
 
 const SKIN = ["#8d5a3a", "#d9a06f", "#6b4028", "#c68a5c", "#a9714a", "#e6b98f"];
 const HAIR = ["#1c1310", "#2a1710", "#120d0c", "#8c8580", "#1a1111", "#5a3018"];
@@ -132,7 +132,7 @@ export function PersonBody({ g, tag = true }: { g: Guest; tag?: boolean }) {
           </group>
         </group>
         {tag && (
-          <Html center position={[0, 1.08, 0]} zIndexRange={[20, 0]} className="tag" pointerEvents="none">
+          <Html portal={stage} center position={[0, 1.08, 0]} zIndexRange={[20, 0]} className="tag" pointerEvents="none">
             {g.bubble && <p className="bubble">{g.bubble.text}</p>}
             <span className={g === game.me ? "name me" : "name"}>{g.name}</span>
           </Html>

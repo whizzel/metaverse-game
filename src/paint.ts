@@ -527,6 +527,25 @@ export const plate = (w: number, h: number, back: string, ink: string, lines: [t
       c.fillText(text, w / 2, y, w - 40);
     }
   });
+/** A rolling shutter: grey slats, a little dirt, a lock at the bottom. */
+export const shutter = () =>
+  sheet(128, 512, (c) => {
+    for (let y = 0; y < 512; y += 16) {
+      const g = c.createLinearGradient(0, y, 0, y + 16);
+      g.addColorStop(0, "#a9b0b4");
+      g.addColorStop(0.6, "#858d92");
+      g.addColorStop(1, "#565d62");
+      c.fillStyle = g;
+      c.fillRect(0, y, 128, 16);
+    }
+    const dirt = c.createLinearGradient(0, 380, 0, 512);
+    dirt.addColorStop(0, "rgb(90 70 50 / 0)");
+    dirt.addColorStop(1, "rgb(90 70 50 / .4)");
+    c.fillStyle = dirt;
+    c.fillRect(0, 380, 128, 132);
+    c.fillStyle = "#33383b";
+    c.fillRect(56, 488, 16, 14);
+  });
 /** Red and white stripes of an awning. */
 export const stripes = (color = "#c0322b") =>
   sheet(256, 32, (c) => {

@@ -4,11 +4,13 @@ import { useMemo, useRef } from "react";
 import { BackSide, BoxGeometry, BufferGeometry, type CanvasTexture, Color, ConeGeometry, CylinderGeometry, type DirectionalLight, DoubleSide, ExtrudeGeometry, Float32BufferAttribute, IcosahedronGeometry, PlaneGeometry, ShaderMaterial, Shape, ShapeUtils, Vector2 } from "three";
 import { BANK, baseOf, BLOCK_H, BUILDINGS, type Building, CRICKET, doorway, edgeNear, FIELDS, FLOOR_H, GATE, GATE_PARTS, GROUND, height, HOSTEL, inBounds, land, porch, ROADS, roofOf, STEPS, worked } from "../shared/campus.ts";
 import type { Spot } from "../shared/plan.ts";
-import { type Guest, game, plan, useGame } from "./game.ts";
+import { game, plan, stage } from "./game.ts";
 import { join, Many, type Part, type Place } from "./furniture.tsx";
 import { boards, concrete, facade, gateBoard, gravel, grit, masonry, nameBoard, plazaSlabs, SKIN, stageDoor, stageFascia, stageSign } from "./paint.ts";
-import { Bank, FoodRow, Gate, Marathi, Mart } from "./fronts.tsx";
+import { Bank, Gate, Marathi } from "./fronts.tsx";
 import { Avenue } from "./avenue.tsx";
+import { Plaza } from "./plaza.tsx";
+import { Corner, Hall, Lodge, Shops } from "./shops.tsx";
 import { Cars } from "./cars.tsx";
 import { Hostel } from "./hostel.tsx";
 import { South } from "./south.tsx";
@@ -146,7 +148,7 @@ function lawns() {
 const PAINTED = ["#e0a526", "#c8372d", "#2f8fa3", "#efe9dc", "#d9632b", "#4c9a4a", "#7b57a6"];
 function stairs() {
   const pile = new Pile();
-  const [pale, tread, riser, wall, iron, brick] = ["#aaa59b", "#8d8a84", "#66615a", "#7a6f63", "#25272a", "#a8604a"].map((c) => new Color(c));
+  const [pale, tread, riser, wall, iron] = ["#aaa59b", "#8d8a84", "#66615a", "#7a6f63", "#25272a"].map((c) => new Color(c));
   for (const f of STEPS) {
     const path = !f.name;
     const [s, c] = [Math.sin(f.r), Math.cos(f.r)];
@@ -180,21 +182,9 @@ function stairs() {
         }
       }
     });
-    if (!f.walls) continue;
-    // red paving at the bottom
-    const on = (side: number, up: number) => at(side, up, height(at(side, up, 0)[0], at(side, up, 0)[2]) + 0.07);
-    for (let u = -8; u < 0; u++) for (let a = -3; a < 3; a++) pile.quad(on(a, u), on(a, u + 1 - 0.001), on(a + 1, u + 1 - 0.001), on(a + 1, u), brick.clone().multiplyScalar((a + u) % 2 ? 0.94 : 1.04));
   }
   return pile.done();
 }
-/** Round beds with a clipped hedge, left and right of the coloured steps. */
-const beds: Place[] = STEPS.filter((f) => f.walls).flatMap((f) => [-1, 1].map((side) => {
-  const [x, z] = [f.x + Math.cos(f.r) * side * 4.1 - Math.sin(f.r) * 0.9, f.z - Math.sin(f.r) * side * 4.1 - Math.cos(f.r) * 0.9];
-  return { x, z, y: land(x, z) };
-}));
-const bed = new CylinderGeometry(1.25, 1.25, 2.2, 22).translate(0, -0.3, 0);
-const hedge = join([[new IcosahedronGeometry(1.15, 2).scale(1, 0.6, 1), 0, 1.05, 0]]);
-
 /* ---------- buildings ---------- */
 
 const PAINT = ["#ecd9b6", "#e8c9a4", "#dfe0cf", "#f0e3cb", "#d9b79a", "#cfd6cb", "#e6bfae", "#efe6d6", "#c9d4da", "#e9d58f"];
@@ -473,11 +463,12 @@ export function Campus({ onWalk }: { onWalk: (e: ThreeEvent<MouseEvent>) => void
       <Plants />
       <Avenue stones={stones} skin={skin} />
       <Parking stones={stones} skin={skin} />
-      <Many geometry={bed} at={beds}><meshStandardMaterial color="#6f6358" roughness={1} /></Many>
-      <Many geometry={hedge} at={beds}><meshStandardMaterial color="#a9b93a" roughness={1} flatShading /></Many>
       <Bank />
-      <Mart />
-      <FoodRow />
+      <Shops />
+      <Lodge />
+      <Hall />
+      <Corner />
+      <Plaza />
       <North stones={stones} />
       <South stones={stones} bay={bay} />
       <Cars />
@@ -776,26 +767,25 @@ function Wicket() {
 
 /** Names over the places people know, but only while you can really see the place. */
 function Signs() {
-  useGame();
-  const me = game.me;
   const named = useMemo(() => plan().landmarks.map((l): Named & { name: string } => {
     const b = BUILDINGS.find((x) => x.mid === l.at);
     // on the wall that faces the road, about where a real board would hang
     const at = b ? edgeNear(b, l) : l.at;
     return { name: l.name, b, x: at.x, z: at.z, y: b?.block ? roofOf(b) + 1.6 : height(at.x, at.z) + (l.at === GATE ? 7.6 : 5.6) };
   }), []);
-  return me && named.map((p, i) => <Sign key={p.name} place={p} turn={i} me={me} />);
+  return named.map((p, i) => <Sign key={p.name} place={p} turn={i} />);
 }
 const NEAR = 110;
-function Sign({ place, turn, me }: { place: Named & { name: string }; turn: number; me: Guest }) {
+function Sign({ place, turn }: { place: Named & { name: string }; turn: number }) {
   const el = useRef<HTMLSpanElement>(null);
   const frames = useRef(turn);
   useFrame(({ camera }) => {
     if (frames.current++ % 16 || !el.current) return; // a few times a second is enough, and never all signs at once
-    const on = Math.hypot(place.x - me.at.x, place.z - me.at.z) < NEAR && sees(camera.position, place);
+    const me = game.me;
+    const on = !!me && Math.hypot(place.x - me.at.x, place.z - me.at.z) < NEAR && sees(camera.position, place);
     el.current.style.opacity = on ? "1" : "0";
   });
-  return <Html center position={[place.x, place.y, place.z]} zIndexRange={[10, 0]} pointerEvents="none"><span ref={el} className="sign" style={{ opacity: 0 }}>{place.name}</span></Html>;
+  return <Html portal={stage} center position={[place.x, place.y, place.z]} zIndexRange={[10, 0]} pointerEvents="none"><span ref={el} className="sign" style={{ opacity: 0 }}>{place.name}</span></Html>;
 }
 
 /** The sun, with shadows that follow you around. */

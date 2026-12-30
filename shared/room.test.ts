@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { AVENUE, BANK, buildingAt, BUILDINGS, campus, CRICKET, CURB, ENTRIES, GATE, height, HOSTEL, inBounds, land, PARKING, ROADS, roofOf, STEPS, TREES } from "./campus.ts";
+import { AVENUE, BANK, buildingAt, BUILDINGS, campus, CRICKET, CURB, ENTRIES, GATE, height, HOSTEL, inBounds, land, PARKING, PLAZA, ROADS, roofOf, SHOPS, STEPS, TREES } from "./campus.ts";
 import { sees } from "../src/sight.ts";
 import { cafe, clear, DOOR, free, route, SEATS, step } from "./room.ts";
 
@@ -79,6 +79,19 @@ test("the steps go up one at a time, over the hill, and you can climb them", () 
       assert.ok(y > land(x, z));
     });
     assert.ok(campus.clear(at(-2), at(f.levels.length + (f.walls || f.width < 5 ? 1 : -2))), f.name);
+  }
+});
+
+test("two low round steps lead from the road to the coloured steps", () => {
+  const up = [161, 163.3, 165].map((x) => height(x, PLAZA.z));
+  assert.ok(Math.abs(up[1] - PLAZA.y - PLAZA.rise) < 1e-9 && Math.abs(up[2] - PLAZA.y - 2 * PLAZA.rise) < 1e-9);
+  assert.ok(Math.abs(up[0] - PLAZA.y) < 0.12, `the road meets the stones: ${up[0]}`);
+});
+
+test("the shops are north of the road, next to it and not on it", () => {
+  for (const s of SHOPS) {
+    assert.ok(!campus.free(s.x, s.z - 2));
+    assert.ok(campus.free(s.x, s.z + 2.4), `room to walk in front of ${s.x}`);
   }
 });
 

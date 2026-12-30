@@ -209,11 +209,9 @@ function NorthCluster() {
         </group>
       ))}
       <Hedge at={gardenHedge} />
-      {/* Manju corner sign and south shopfront openings on 365522069 */}
+      {/* Manju corner sign on 365522069 */}
       <group position={[208.0, baseOf(manju), -320.1]}>
-        <mesh position={[-0.08, 2.35, -2.2]} rotation-y={-Math.PI / 2}><planeGeometry args={[3.4, 0.9]} /><meshStandardMaterial map={manjuBoard} roughness={0.65} /></mesh>
-        <mesh position={[4.2, 2.35, -0.02]}><planeGeometry args={[3.4, 0.9]} /><meshStandardMaterial map={manjuBoard} roughness={0.65} /></mesh>
-        {[4, 9.5, 15, 20.5].map((dx) => <mesh key={dx} position={[dx, 1.2, 0.06 - dx * 0.046]}><planeGeometry args={[2.8, 2.2]} /><meshStandardMaterial color="#2a2420" roughness={0.95} /></mesh>)}
+        <mesh position={[-0.75, 2.35, -2.2]} rotation-y={-Math.PI / 2}><planeGeometry args={[3.4, 0.9]} /><meshStandardMaterial map={manjuBoard} roughness={0.65} /></mesh>
       </group>
       {/* Sinhgad Spring Dale Public School board + rooftop stair core */}
       <group position={[school.mid.x, roofOf(school), school.mid.z]} rotation-y={0.07}>
