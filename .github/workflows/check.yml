@@ -18,3 +18,20 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+  # what lands on main goes live on https://campus-walk.fly.dev
+  deploy:
+    needs: check
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: live
+      url: https://campus-walk.fly.dev
+    concurrency: live # one at a time, the newest waits for the one that runs
+    steps:
+      - uses: actions/checkout@v7
+      - uses: superfly/flyctl-actions/setup-flyctl@ed8efb33836e8b2096c7fd3ba1c8afe303ebbff1 # v1.6
+      - run: flyctl deploy --remote-only --ha=false
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+      - run: curl -fsS --retry 10 --retry-delay 3 --retry-all-errors https://campus-walk.fly.dev/count

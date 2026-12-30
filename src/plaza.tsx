@@ -1,8 +1,9 @@
 import { useMemo } from "react";
 import { BoxGeometry, type BufferGeometry, Color, CylinderGeometry, TorusGeometry } from "three";
-import { height, land, PLAZA, PLAZA_THINGS } from "../shared/campus.ts";
+import { height, land, PLAZA, PLAZA_THINGS, STEPS } from "../shared/campus.ts";
 import { Pile } from "./campus.tsx";
 import { join, Many, type Part } from "./furniture.tsx";
+import { gravel } from "./parking.tsx";
 import { plazaSlabs } from "./paint.ts";
 
 /** The foot of the coloured steps, after a photo: grey stone, two low round steps, a black railing with palms and bamboo behind it. */
@@ -77,7 +78,12 @@ const bamboo: BufferGeometry = join(Array.from({ length: 17 }, (_, i): Part[] =>
   return [cane, ...twigs];
 }).flat());
 
+/** The way from the top of the coloured steps to the road at D1. */
+const top = STEPS[0].x + STEPS[0].levels.length * STEPS[0].tread;
+const WAY = [[top - 0.1, cz - 1.7], [top - 0.1, cz + 1.7], [204, cz + 1.7], [204, cz - 1.7]];
+
 export function Plaza() {
+  const path = useMemo(() => gravel(WAY, "#8f8a82", 0.05, 5), []);
   const made = useMemo(() => ({ ground: ground(), slabs: plazaSlabs(), rails: railing() }), []);
   const { bench: b, board, lamp } = PLAZA_THINGS;
   const on = (p: { x: number; z: number }) => [p.x, height(p.x, p.z), p.z] as [number, number, number];
@@ -85,6 +91,7 @@ export function Plaza() {
   return (
     <>
       <mesh geometry={made.ground} receiveShadow><meshStandardMaterial vertexColors map={made.slabs} roughness={0.92} polygonOffset polygonOffsetUnits={-14} polygonOffsetFactor={-1} /></mesh>
+      <mesh geometry={path} receiveShadow><meshStandardMaterial vertexColors roughness={0.95} polygonOffset polygonOffsetUnits={-14} polygonOffsetFactor={-1} /></mesh>
       <mesh geometry={made.rails} castShadow>{dark}</mesh>
       <group position={on(b)} rotation-y={b.r}>
         <mesh geometry={bench.iron} castShadow><meshStandardMaterial color="#6d2a1c" roughness={0.6} /></mesh>

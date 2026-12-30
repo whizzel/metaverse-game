@@ -1,9 +1,9 @@
 import { useMemo } from "react";
 import { BoxGeometry, type CanvasTexture, Color, ConeGeometry, CylinderGeometry, DoubleSide, PlaneGeometry, SphereGeometry } from "three";
-import { baseOf, BLOCK_H, BUILDINGS, COURTS, CRICKET, doorway, FORECOURT, height, POOL, POOL_WALL, RING, roofOf, SHED, SPRINGDALE_WALL, SUNSET, TEMPLE, TEMPLE_PARTS } from "../shared/campus.ts";
+import { baseOf, BLOCK_H, BUILDINGS, COURTS, CRICKET, doorway, FORECOURT, height, land, POOL, POOL_WALL, RING, roofOf, SHED, SPRINGDALE_WALL, SUNSET, TEMPLE, TEMPLE_PARTS } from "../shared/campus.ts";
 import { Pile } from "./campus.tsx";
 import { join, Many, type Part, type Place } from "./furniture.tsx";
-import { pierced, plate } from "./paint.ts";
+import { pierced, plate, shutter } from "./paint.ts";
 import { gravel, wall } from "./parking.tsx";
 import { Hedge } from "./plants.tsx";
 
@@ -16,7 +16,7 @@ const Box = ({ at, size, color, rough = 0.9, r = 0 }: { at: [number, number, num
 const dental = BUILDINGS.find((b) => b.block?.style === "framed")!;
 /** What the front of Dental has besides its windows: walls of pierced blocks, the post office. x is to the left coming out of the door. */
 function Front() {
-  const [holes, post, slip] = useMemo(() => [pierced(), plate(768, 160, "#8c1f1b", "#f7e9c8", [["POST OFFICE", 92, 84]]), plate(512, 160, "#c8301f", "#fff", [["INDIA POST", 84, 84]])], []);
+  const [holes, roller, post, slip] = useMemo(() => [pierced(), shutter(), plate(768, 160, "#8c1f1b", "#f7e9c8", [["POST OFFICE", 92, 84]]), plate(512, 160, "#c8301f", "#fff", [["INDIA POST", 84, 84]])], []);
   const screen = useMemo(() => {
     const g = new PlaneGeometry(1, 1);
     return (w: number, h: number) => { const q = g.clone().scale(w, h, 1); const uv = q.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * w * 1.1, uv.getY(i) * h * 1.1); return q; };
@@ -24,6 +24,8 @@ function Front() {
   const { door } = dental.block!;
   const top = dental.floors * BLOCK_H;
   const bays = [{ x: 31, w: 6.6 }];
+  const { r } = doorway(dental);
+  const curb = land(door.x + Math.cos(r) * 20.3 + Math.sin(r) * 1.8, door.z - Math.sin(r) * 20.3 + Math.cos(r) * 1.8) - baseOf(dental); // the ground in front of the post office
   return (
     <group position={[door.x, baseOf(dental), door.z]} rotation-y={doorway(dental).r}>
       {bays.map(({ x, w }) => (
@@ -42,7 +44,9 @@ function Front() {
         <mesh position={[0, 1.4, 0.06]}><planeGeometry args={[5.6, 2.8]} /><meshStandardMaterial color="#4b4a48" roughness={0.6} /></mesh>
         <mesh position={[1.1, 1.2, 0.09]}><planeGeometry args={[1.7, 2.4]} /><meshStandardMaterial color="#1f1b18" roughness={0.9} /></mesh>
         <Box at={[0, 3.05, 0.9]} size={[6.4, 0.16, 1.9]} color="#6b4a33" />
-        <Box at={[0, 0.02, 0.8]} size={[5.6, 0.24, 1.4]} color="#b9b3a4" />
+        <mesh position={[-1.45, 1.55, 0.1]}><planeGeometry args={[2.6, 2.5]} /><meshStandardMaterial map={roller} color="#a9acae" roughness={0.5} metalness={0.2} /></mesh>
+        <Box at={[0.05, 1.4, 0.2]} size={[0.22, 2.8, 0.3]} color="#ecdc9a" />
+        {[0, 1, 2].map((i) => <Box key={i} at={[-1.45, curb - 0.05 + i * 0.07, (1.7 - i * 0.4) / 2]} size={[3.2 - i * 0.14, 0.4 + i * 0.14, 1.7 - i * 0.4]} color="#dcca86" />)}
         <mesh position={[0, 3.62, 0.5]} castShadow><boxGeometry args={[3.4, 0.76, 0.08]} /><meshStandardMaterial attach="material-0" color="#8c1f1b" /><meshStandardMaterial attach="material-1" color="#8c1f1b" /><meshStandardMaterial attach="material-2" color="#8c1f1b" /><meshStandardMaterial attach="material-3" color="#8c1f1b" /><meshStandardMaterial attach="material-4" map={post} roughness={0.6} /><meshStandardMaterial attach="material-5" color="#8c1f1b" /></mesh>
         <mesh position={[-1.4, 2.6, 0.12]}><planeGeometry args={[1.7, 0.5]} /><meshStandardMaterial map={slip} roughness={0.6} /></mesh>
       </group>

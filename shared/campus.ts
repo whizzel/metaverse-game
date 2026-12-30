@@ -68,7 +68,7 @@ export const LEDGE_D = 1.3;
 /** The low building across the road from C1, from a satellite picture: a hipped roof, a flat strip next to it, and a yard with a low wall. */
 export const LODGE = { x: 142.3, z: -301, w: 8.6, d: 10.4, strip: 2.8, yard: { x: 129.8, w: 10.6, d: 9.4 } };
 /** The grey stone place at the foot of the coloured steps. Two low round steps go up from the road: circles around x, z, seen from the west. */
-export const PLAZA = { x: 172.5, z: -247, y: 48.05, rise: 0.15, r: [9.5, 8.85], x0: 160.6, x1: 169.4, z0: -254.6, z1: -239.6 };
+export const PLAZA = { x: 172.5, z: -247, y: 47.63, rise: 0.15, r: [9.5, 8.85], x0: 160.6, x1: 169.4, z0: -254.6, z1: -239.6 };
 const onPlaza = (x: number, z: number) => {
   if (x < PLAZA.x0 || x > PLAZA.x1 || z < PLAZA.z0 || z > PLAZA.z1) return 0;
   const d = Math.hypot(x - PLAZA.x, z - PLAZA.z);
@@ -157,13 +157,21 @@ type Level = { a: P; b: P; half: number; y: number[] };
 const SHOULDER = 1.6; // level this far past the edge of the road
 const SLOPE = 7; // and back to the hill over this distance
 /** Places that are flat, whatever the height data says: a smoothed satellite picture knows no cliffs. `skirt` is how far the slope around it reaches. */
+/** People who study here say the hills in the height data are too steep. North of C3 everything comes closer to the height of the main road, most of all around Dental. */
+const ROAD_Y = 47;
+const EASE = 0.6;
+function eased(y: number, x: number, z: number) {
+  const north = smooth(Math.max(0, Math.min(1, (-60 - z) / 110)));
+  const dental = 1 - smooth(Math.max(0, Math.min(1, (Math.hypot(x - 95, z + 360) - 42) / 55)));
+  return ROAD_Y + (y - ROAD_Y) * (1 - north * (1 - EASE) - dental * 0.35);
+}
 type Flat = { p: P[]; y: number; skirt: number; /** climbs this much per metre to the east, from x = 150 */ tilt?: number };
 const rect = (x0: number, z0: number, x1: number, z1: number): P[] => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
 const FLATS = ([
-  { p: FIELDS.find((f) => f.id === 218834889)!.p, y: 31, skirt: 11 },
-  { p: rect(-74, -396, 27, -362), y: 32.5, skirt: 9 },
-  { p: FIELDS.find((f) => f.id === 1160822415)!.p, y: 57, skirt: 8 },
-  { p: rect(205, -368, 234, -339), y: 60.8, skirt: 3 },
+  { p: FIELDS.find((f) => f.id === 218834889)!.p, y: 37.4, skirt: 14 },
+  { p: rect(-74, -396, 27, -362), y: 38.3, skirt: 14 },
+  { p: FIELDS.find((f) => f.id === 1160822415)!.p, y: 50.2, skirt: 12 },
+  { p: rect(205, -368, 234, -339), y: 55.3, skirt: 3 },
   { p: rect(PLAZA.x0 + 1, PLAZA.z0, PLAZA.x1 - 0.4, PLAZA.z1), y: PLAZA.y, skirt: 7 },
   { p: BUILDINGS.find((b) => b.id === HOSTEL.id)!.p, y: 44.05, skirt: 5 },
   // the road behind Kashibai Navale, then the college itself on its terrace, then the parking in front
@@ -171,6 +179,9 @@ const FLATS = ([
   { p: rect(152, 79, 230, 121.5), y: 57.4, skirt: 6, tilt: 0.02 },
   { p: [[150, 72], [158, 2], [184, -8], [214, -8], [214, 79], [184, 79]], y: 59.2, skirt: 7 },
 ] as Flat[]).map((f) => ({ ...f, x0: Math.min(...f.p.map((q) => q[0])) - f.skirt, x1: Math.max(...f.p.map((q) => q[0])) + f.skirt, z0: Math.min(...f.p.map((q) => q[1])) - f.skirt, z1: Math.max(...f.p.map((q) => q[1])) + f.skirt }));
+/** The coloured steps: so many, so high each, and where the last one ends. */
+const COLOURED = { x: 166.8, count: 14, tread: 0.62, rise: 0.2 };
+const STEPS_UP = { x: COLOURED.x + COLOURED.count * COLOURED.tread, y: PLAZA.y + PLAZA.rise * 2 + COLOURED.count * COLOURED.rise };
 const levels = new Map<number, Level[]>();
 const LEVEL_CELL = 16;
 const levelKey = (x: number, z: number) => Math.floor(x / LEVEL_CELL) * 4096 + Math.floor(z / LEVEL_CELL);
@@ -204,6 +215,9 @@ level([115.3, -308.1], [107.9, -315.2], 3.4, () => view);
 const kerb = hill(152.6, -297);
 level([170.4, -300], [170.4, -291], 7, () => kerb);
 level([LODGE.yard.x - LODGE.yard.w / 2, LODGE.z], [LODGE.x + LODGE.w / 2, LODGE.z], LODGE.d / 2 + 2, () => kerb);
+level([COLOURED.x, PLAZA.z], [STEPS_UP.x, PLAZA.z], 2.6, ([x]) => PLAZA.y + PLAZA.rise * 2 - 0.2 + ((x - COLOURED.x) / COLOURED.tread) * COLOURED.rise);
+// from the top of the coloured steps the ground goes on to the road at D1
+level([STEPS_UP.x + 6, PLAZA.z], [199, PLAZA.z], 2.6, ([x]) => hill(x, PLAZA.z));
 /** Has the ground been changed within `gap` of here? */
 export const worked = (x: number, z: number, gap: number) =>
   (x > 78 - gap && x < 168 + gap && z > -300 - gap && z < -54 + gap) ||
@@ -257,7 +271,7 @@ export function land(x: number, z: number) {
 }
 function smooth(t: number) { return t * t * (3 - 2 * t); }
 function hill(x: number, z: number) {
-  let y = measured(x, z);
+  let y = eased(measured(x, z), x, z);
   for (const f of FLATS) {
     if (x < f.x0 || x > f.x1 || z < f.z0 || z > f.z1) continue;
     const t = inside(f.p, x, z) ? 0 : nearest(f.p, x, z).d / f.skirt;
@@ -283,21 +297,21 @@ function measured(x: number, z: number) {
 
 /** Steps going up from the middle of the lowest one, in the direction of `r`. */
 export type Steps = Spot & { name?: string; r: number; width: number; tread: number; levels: number[]; walls: boolean };
-function flight(name: string, x: number, z: number, r: number, width: number, tread: number, count: number, walls: boolean, from = -Infinity): Steps {
+function flight(name: string, x: number, z: number, r: number, width: number, tread: number, count: number, walls: boolean, from: number, rise: number): Steps {
   const [s, c] = [Math.sin(r), Math.cos(r)];
   let y = from;
   // every step lies just above the hill under it, and never below the one before
   const levels = Array.from({ length: count }, (_, i) => {
     for (let a = 0; a <= 2; a++) for (let b = -4; b <= 4; b++) y = Math.max(y, land(x + s * tread * (i + a / 2) + (c * width * b) / 8, z + c * tread * (i + a / 2) - (s * width * b) / 8) + 0.1);
     // the first ones climb by themselves, until they meet the hill
-    return (y = Math.max(y, i < 15 ? from + (i + 1) * 0.3 : y));
+    return (y = Math.max(y, from + (i + 1) * rise));
   });
   return { name, x, z, r, width, tread, levels, walls };
 }
 // ponytail: both places are worked out from photos and the slope, nobody has confirmed them yet
 export const STEPS = [
-  flight("Coloured Steps", 166.8, -247, Math.PI / 2, 4.4, 0.62, 47, true, PLAZA.y + PLAZA.rise * 2),
-  flight("Stone Steps", 207.6, -161, Math.atan2(11.9, 3.2), 18, 1.5, 11, false),
+  flight("Coloured Steps", COLOURED.x, PLAZA.z, Math.PI / 2, 4.4, COLOURED.tread, COLOURED.count, true, PLAZA.y + PLAZA.rise * 2, COLOURED.rise),
+  flight("Stone Steps", 207.6, -161, Math.atan2(11.9, 3.2), 18, 1.5, 11, false, land(207.6, -161), 0.28),
   link(134.4, -152, 16),
   ...BUILDINGS.filter((b) => b.block?.raise).map(terrace),
 ];

@@ -82,6 +82,11 @@ test("the steps go up one at a time, over the hill, and you can climb them", () 
   }
 });
 
+test("Dental stands by a road that is almost level", () => {
+  const ys = [-396, -380, -360, -340, -327].map((z) => land(103, z));
+  assert.ok(Math.max(...ys) - Math.min(...ys) < 3, ys.map((y) => y.toFixed(1)).join(" "));
+});
+
 test("two low round steps lead from the road to the coloured steps", () => {
   const up = [161, 163.3, 165].map((x) => height(x, PLAZA.z));
   assert.ok(Math.abs(up[1] - PLAZA.y - PLAZA.rise) < 1e-9 && Math.abs(up[2] - PLAZA.y - 2 * PLAZA.rise) < 1e-9);
@@ -148,7 +153,7 @@ test("three steps lead from the parking to C3, and a path to the bank", () => {
 test("the cricket ground is flat, with the rock of Dental above it", () => {
   const { x, z } = CRICKET.mid;
   for (let a = 0; a < 6; a++) assert.ok(Math.abs(height(x + Math.sin(a) * 55, z + Math.cos(a) * 55) - height(x, z)) < 0.05, `${a}`);
-  assert.ok(height(66, -350) - height(x, z) > 15);
+  assert.ok(height(66, -350) - height(x, z) > 6);
 });
 
 test("the parking of Kashibai Navale is flat, and five steps lead up to its porch", () => {
