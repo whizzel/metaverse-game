@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { BoxGeometry, type CanvasTexture, Color } from "three";
-import { alongAvenue, AVENUE, BENCHES, height, PLANTERS, STEPS, toWall } from "../shared/campus.ts";
+import { alongAvenue, AVENUE, BENCHES, height, PLANTERS, PLAZA, toWall } from "../shared/campus.ts";
 import { dice } from "../shared/plan.ts";
 import { Pile, world } from "./campus.tsx";
 import { join, Many, type Part } from "./furniture.tsx";
@@ -30,16 +30,17 @@ function paving() {
       for (let i = 0; i < n; i++) {
         // it ends where the hill begins
         if (Math.abs(at(0, from + (i + 1) * w, 0)[1] - road) > 0.3) return;
+        const [x, , z] = at(0, from + (i + 0.5) * w, 0);
+        if (x > PLAZA.x0 - 0.3 && z > PLAZA.z0 - 3 && z < PLAZA.z1 + 1.8) continue; // grey stone there
         pile.quad(at(-e, from + i * w, up), at(e, from + i * w, up), at(e, from + (i + 1) * w, up), at(-e, from + (i + 1) * w, up), tint.clone().multiplyScalar(0.94 + roll() * 0.12));
       }
     };
     const hit = toWall(c);
     const north = c.z < -186;
-    const steps = STEPS.some((f) => f.walls && Math.abs(f.z - c.z) < 6);
     if (north) strip(-0.1, 2.8, red);
     if (!hit || c.z < -290) {
       if (!north) strip(-0.1, 3, path);
-      else if (steps || (c.z < -290 && c.z > -298)) strip(2.8, 5, red);
+      else if (c.z < -290 && c.z > -298) strip(2.8, 5, red);
       continue;
     }
     if (north) strip(2.8, Math.max(3, hit.d + 0.2), grey);
@@ -73,7 +74,7 @@ function patches() {
   return world(pile.done());
 }
 
-const seat = join([
+export const seat = join([
   [new BoxGeometry(1.6, 0.07, 0.44), 0, 0.45, 0.04], [new BoxGeometry(1.6, 0.46, 0.06), 0, 0.76, -0.24, -0.22],
   ...[-0.55, 0.55].flatMap((x): Part[] => [[new BoxGeometry(0.1, 0.45, 0.4), x, 0.21, 0], [new BoxGeometry(0.1, 0.5, 0.09), x, 0.66, -0.26, -0.22]]),
 ]);

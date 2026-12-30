@@ -90,7 +90,7 @@ function Camera() {
     const at = game.me?.at;
     const fresh = c.blend === 0;
     // a short way it glides, back to a far spot it jumps
-    const jump = calm.matches || (fresh && !!at && Math.hypot(at.x - c.fit.you.x, at.z - c.fit.you.z) > 30);
+    const jump = calm.matches || (fresh && !!at && Math.hypot(at.x - c.fit.you.x, at.z - c.fit.you.z) > 12);
     c.blend = inside ? (jump ? 1 : Math.min(1, c.blend + dt / 1.5)) : 0;
     const k = MathUtils.smootherstep(c.blend, 0, 1);
     if (inside && at) {

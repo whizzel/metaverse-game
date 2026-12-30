@@ -40,6 +40,9 @@ export const game = {
   help: false,
 };
 
+/** Where name tags and signs hang. Without a fixed place drei hangs them up twice, and fails when it takes them down. */
+export const stage = { current: null } as unknown as { current: HTMLDivElement };
+
 export const plan = () => PLANS[game.place];
 
 let version = 0;
