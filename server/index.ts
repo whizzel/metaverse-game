@@ -114,7 +114,8 @@ if (process.env.NODE_ENV === "production") {
   };
 } else {
   const { createServer: createVite } = await import("vite");
-  const vite = await createVite({ server: { middlewareMode: true, hmr: { server: http } } });
+  // "native" writes no temporary file: that file would make `npm run dev` restart again and again
+  const vite = await createVite({ configLoader: "native", server: { middlewareMode: true, hmr: { server: http } } });
   page = vite.middlewares;
 }
 
