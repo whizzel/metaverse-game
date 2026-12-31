@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { along, AVENUE, BANK, buildingAt, BUILDINGS, campus, CRICKET, CURB, ENTRIES, GATE, height, HOSTEL, inBounds, land, lane, PARKING, PLAZA, RACING, ROADS, roofOf, SHOPS, STEPS, TREES } from "./campus.ts";
+import { along, ARCH, ARROWS, AVENUE, BANK, buildingAt, BUILDINGS, campus, CLIMB, COLOURED, CRICKET, CURB, ENTRIES, GARDEN, GATE, GATES, height, HOSTEL, inBounds, inFrame, land, lane, PARKING, PATHWAY, PG, PHARMACY, PLAZA, RACING, ROADS, roofOf, SHOPS, STEPS, TOWER, TREES } from "./campus.ts";
 import { sees } from "../src/sight.ts";
 import { cafe, clear, DOOR, free, route, SEATS, step } from "./room.ts";
 
@@ -78,7 +78,7 @@ test("the steps go up one at a time, over the hill, and you can climb them", () 
       assert.equal(height(x, z), y);
       assert.ok(y > land(x, z));
     });
-    assert.ok(campus.clear(at(-2), at(f.levels.length + (f.walls || f.width < 5 ? 1 : -2))), f.name);
+    assert.ok(campus.clear(at(-2), at(f.levels.length + ((f.walls || f.width < 5) && !f.own ? 1 : -2))), f.name);
   }
 });
 
@@ -143,10 +143,10 @@ test("from the coloured steps you can go straight up to STES Racing, with a land
   const at = (d: number, off = 0) => along(RACING.line, d, off);
   assert.ok(campus.route({ x: STEPS[0].x - 2, z: STEPS[0].z }, at(49)).length, "a way up");
   assert.ok(campus.clear(at(-1), at(49)), "nothing on the steps");
-  const mid = RACING.low + RACING.landing / 2;
+  const mid = RACING.foot + RACING.landing / 2;
   for (const s of [-1, 1]) {
     assert.ok(campus.clear(at(mid), at(mid, s * 3.4)), "to the doors on both sides");
-    assert.ok(!campus.clear(at(9), at(9, s * 3)), "a wall beside the steps");
+    assert.ok(!campus.clear(at(12), at(12, s * 3)), "a wall beside the steps");
     assert.equal(height(at(mid, s * 3.4).x, at(mid, s * 3.4).z), height(at(mid).x, at(mid).z));
   }
 });
@@ -227,4 +227,35 @@ test("you can walk into the courtyard of the hostel, but not through its walls",
   assert.ok(campus.clear(at(way.x, 4), at(way.x, -d / 2)));
   assert.ok(!campus.clear(at(-5, 4), at(-5, -d / 2)));
   assert.ok(!campus.clear(at(0, -d / 2), at(0, -d - 3)));
+});
+
+test("the coloured steps begin with a flat way of tiles, then six steps, a landing and ten more", () => {
+  const { walk, first, rest, second } = COLOURED;
+  const y = STEPS[0].levels;
+  assert.equal(new Set(y.slice(0, walk)).size, 1);
+  assert.equal(new Set(y.slice(walk - 1, walk + first).map((v) => v.toFixed(3))).size, first + 1);
+  assert.equal(new Set(y.slice(walk + first - 1, walk + first + rest).map((v) => v.toFixed(3))).size, 1);
+  assert.equal(new Set(y.slice(walk + first + rest - 1).map((v) => v.toFixed(3))).size, second + 1);
+  assert.equal(height(along(RACING.line, 1, 0).x, along(RACING.line, 1, 0).z), height(along(RACING.line, 4, 0).x, along(RACING.line, 4, 0).z), "and the way to STES Racing is flat first");
+});
+
+test("the ways next to Architecture, Pharmacy and C3 can be walked from the road to the top", () => {
+  const walk = (points: { x: number; z: number }[], name: string) => points.slice(1).forEach((p, i) => assert.ok(campus.clear(points[i], p), `${name}, part ${i}`));
+  const door = BUILDINGS.find((b) => b.id === 360291920)!.block!.door;
+  walk([inFrame(ARCH, -2, 1.4), inFrame(ARCH, 13, 1.4)], "the raised way of Architecture");
+  assert.ok(Math.abs(height(inFrame(ARCH, 13, 1.4).x, inFrame(ARCH, 13, 1.4).z) - land(door.x, door.z) - ARCH.up) < 0.4, "as high as its door");
+  assert.ok(!campus.clear(inFrame(ARCH, 13, 1.4), inFrame(ARCH, 13, 5)), "the railing");
+  walk(PATHWAY.map(([x, z]) => ({ x, z })), "the curved path");
+  walk([inFrame(PHARMACY, 2, 1), inFrame(PHARMACY, 20, 1)], "the way along Pharmacy");
+  const up = (d: number) => ({ x: CLIMB.x + Math.sin(CLIMB.r) * d, z: CLIMB.z + Math.cos(CLIMB.r) * d });
+  walk([up(-1.5), up(CLIMB.count * CLIMB.tread + 1)], "the stairs next to C3");
+});
+
+test("from the tower you get to the road above, not over its railing, and the garden is open to the road", () => {
+  assert.ok(campus.clear(TOWER, { x: 176, z: -156.8 }), "off the tower");
+  assert.ok(!campus.clear(TOWER, { x: TOWER.x, z: TOWER.z - 5 }), "over the railing");
+  assert.ok(campus.route({ x: 160, z: -192 }, { x: 168, z: -189 }).length && height(168, -189) - GARDEN.y < 0.2);
+  assert.ok(campus.clear(inFrame(PG, PG.stairs + 1.4, 0.6), inFrame(PG, PG.stairs - 3.6, 0.6)), "up to Post Graduate Studies");
+  for (const g of GATES) assert.ok(campus.clear(inFrame(g, 0, -4), inFrame(g, 0, 4)), "the gates stand open");
+  assert.ok(!campus.free(ARROWS.x, ARROWS.z));
 });

@@ -611,3 +611,99 @@ export const sheets = () => {
   t.wrapS = RepeatWrapping;
   return t;
 };
+
+/** Dark round stones set in pale cement, like honeycomb: the tower at C3 and the high walls. */
+export const honeycomb = () => {
+  const roll = dice(419);
+  const t = sheet(512, 512, (c) => {
+    c.fillStyle = "#8d877d";
+    c.fillRect(0, 0, 512, 512);
+    const [w, h] = [512 / 8, 512 / 10];
+    for (let j = -1; j < 11; j++) for (let i = -1; i < 9; i++) {
+      const [x, y] = [(i + (j & 1 ? 0.5 : 0)) * w + w / 2, j * h + h / 2];
+      const shade = ((i + 8) % 8) * 31 + ((j + 10) % 10) * 17;
+      c.beginPath();
+      for (let k = 0; k < 6; k++) c.lineTo(x + Math.sin((k * Math.PI) / 3) * 26, y + Math.cos((k * Math.PI) / 3) * 27);
+      c.closePath();
+      c.fillStyle = `hsl(26 ${6 + (shade % 7)}% ${25 + (shade % 13)}%)`;
+      c.fill();
+      c.lineWidth = 3;
+      c.strokeStyle = "#b5aea2";
+      c.stroke();
+    }
+    for (let i = 0; i < 300; i++) { c.fillStyle = `rgb(0 0 0 / ${roll() * 0.12})`; c.fillRect(roll() * 512, roll() * 512, 6, 6); }
+  });
+  t.wrapS = t.wrapT = RepeatWrapping;
+  return t;
+};
+/** Bright shapes on the wall below the College of Architecture. Our own picture: the photo only shows that it is colourful. */
+export const mural = () => {
+  const roll = dice(97);
+  return sheet(1024, 192, (c) => {
+    c.fillStyle = "#9d9a90";
+    c.fillRect(0, 0, 1024, 192);
+    const hues = ["#2f7fb8", "#e07b2f", "#d8b13a", "#3b9c86", "#b43a4a", "#ece7da", "#5c4b9b"];
+    for (let i = 0; i < 90; i++) {
+      const [x, y, r] = [roll() * 1024, roll() * 192, 14 + roll() * 44];
+      c.fillStyle = hues[Math.floor(roll() * hues.length)];
+      c.beginPath();
+      if (i % 3) for (let k = 0; k < 3; k++) c.lineTo(x + Math.sin(k * 2.1 + i) * r, y + Math.cos(k * 2.1 + i) * r);
+      else c.arc(x, y, r * 0.55, 0, 7);
+      c.fill();
+    }
+    for (let i = 0; i < 260; i++) { c.fillStyle = `rgb(110 104 92 / ${roll() * 0.5})`; c.fillRect(roll() * 1024, roll() * 192, 4 + roll() * 14, 3 + roll() * 6); }
+  });
+};
+/** The lion of the Spring Fest, painted on teal bricks. Drawn from scratch after the photo of the wall. */
+export const lion = () => {
+  const roll = dice(613);
+  return sheet(1536, 768, (c) => {
+    c.fillStyle = "#14191d";
+    c.fillRect(0, 0, 1536, 768);
+    // bricks at the edges, with a ragged hole in the middle
+    for (let y = 0; y < 16; y++) for (let x = -1; x < 17; x++) {
+      const [px, py] = [x * 96 + (y % 2) * 48, y * 48];
+      const far = Math.hypot((px + 48 - 860) / 620, (py + 24 - 384) / 330);
+      if (far < 0.86 + roll() * 0.16) continue;
+      c.fillStyle = `hsl(188 ${52 + roll() * 14}% ${23 + roll() * 7}%)`;
+      c.fillRect(px + 3, py + 3, 90, 42);
+    }
+    const poly = (color: string, ...p: number[]) => { c.fillStyle = color; c.beginPath(); for (let i = 0; i < p.length; i += 2) c.lineTo(p[i], p[i + 1]); c.fill(); };
+    const [X, Y] = [400, 380];
+    // the mane: long splinters around the face, blue and teal below, orange above
+    const [cool, warm] = [["#1f5f8a", "#2f9aa3", "#14455f", "#5a7fc0", "#1a7a78"], ["#d8702c", "#e8a24c", "#b84a2c", "#7a5aa0", "#f0c48a"]];
+    for (let ring = 0; ring < 3; ring++) for (let i = 0; i < 30; i++) {
+      const a = (i / 30) * Math.PI * 2 + ring * 0.1;
+      const [out, wide] = [(300 - ring * 52) * (Math.cos(a) < -0.6 ? 0.86 : 1) + roll() * 26, 0.12];
+      const low = Math.cos(a) > 0.1 || roll() < 0.25;
+      const at = (t: number, r: number) => [X + Math.sin(t) * r * 0.82, Y + Math.cos(t) * r];
+      poly((low ? cool : warm)[Math.floor(roll() * 5)], ...at(a, 60), ...at(a - wide, out * 0.66), ...at(a, out), ...at(a + wide, out * 0.66));
+    }
+    for (const s of [-1, 1]) {
+      const p = (color: string, ...q: number[]) => poly(color, ...q.map((v, i) => (i % 2 ? Y + v : X + s * v)));
+      p("#c65f2a", 70, -150, 128, -222, 158, -120);
+      p("#f0c79a", 88, -148, 122, -196, 140, -128);
+      p("#e59a4e", 0, -170, 92, -150, 118, -40, 0, -40);
+      p("#f3c98f", 0, -150, 44, -120, 26, -20, 0, 10);
+      p("#d27a35", 118, -40, 128, 50, 62, 122, 50, 20);
+      p("#f4dcc0", 0, 20, 50, 20, 84, 92, 40, 150, 0, 130);
+      p("#b9552a", 24, -62, 96, -74, 104, -56, 34, -42);
+      p("#fbf4e2", 32, -44, 62, -58, 86, -44, 60, -30);
+      p("#1a1614", 50, -50, 64, -52, 66, -36, 52, -34);
+      p("#efe3d2", 0, 130, 40, 150, 26, 212, 0, 232);
+      p("#ffffff", 40, 88, 128, 72, 128, 75, 40, 92);
+    }
+    poly("#2a2322", X - 44, Y + 30, X + 44, Y + 30, X + 16, Y + 74, X, Y + 82, X - 16, Y + 74);
+    poly("#2a2322", X - 4, Y + 80, X + 4, Y + 80, X + 4, Y + 106, X + 46, Y + 122, X + 40, Y + 130, X, Y + 114, X - 40, Y + 130, X - 46, Y + 122, X - 4, Y + 106);
+    c.textAlign = "left";
+    c.textBaseline = "middle";
+    c.font = `900 84px ${TEXT}`;
+    c.fillStyle = "#c8352b";
+    c.fillText("SINHGAD", 800, 190, 420);
+    c.font = `900 190px ${TEXT}`;
+    "SPRING".split("").forEach((l, i) => { c.fillStyle = ["#2f8fc0", "#e8b43a", "#d9603a", "#6cc0b0", "#e9e2d2", "#7f6bc0"][i]; c.fillText(l, 730 + i * 108 - (i > 3 ? 54 : 0), 372, 118); });
+    c.font = `italic 700 180px ${TEXT}`;
+    c.fillStyle = "#e58ba0";
+    c.fillText("Fest", 860, 560, 420);
+  });
+};

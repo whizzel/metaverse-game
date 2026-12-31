@@ -15,6 +15,9 @@ import { Cars } from "./cars.tsx";
 import { Hostel } from "./hostel.tsx";
 import { Girls } from "./girls.tsx";
 import { Racing, D2Front } from "./racing.tsx";
+import { Architecture } from "./arch.tsx";
+import { Tower } from "./tower.tsx";
+import { Around } from "./around.tsx";
 import { Stage } from "./stage.tsx";
 import { South } from "./south.tsx";
 import { North } from "./north.tsx";
@@ -106,8 +109,8 @@ export function world(g: BufferGeometry) {
 /** Strips laid over the hills, `wider` than the road itself. */
 function strips(wider: number, lift: number, color: (path: boolean) => string) {
   const pile = new Pile();
-  // the road in front of Kashibai Navale, at the coloured steps, at D2 and at the way to STES Racing passes under the steps, not over them
-  const on = (x: number, z: number) => [x, ((z > 78 && z < 95) || (x > 160 && x < 163 && Math.abs(z + 247) < 4) || (x > 204 && x < 212 && z > -254 && z < -210) ? land : height)(x, z) + lift, z];
+  // the road in front of Kashibai Navale, at the coloured steps, along Architecture and Pharmacy, at the stairs of Post Graduate Studies, at D2 and at the way to STES Racing passes under the steps, not over them
+  const on = (x: number, z: number) => [x, ((z > 78 && z < 95) || (x > 160 && x < 163 && Math.abs(z + 247) < 4) || (x > 204 && x < 212 && z > -254 && z < -210) || (x > 118 && x < 146 && z > -118 && z < -22) || (x > 150 && x < 163 && z > 40 && z < 58) ? land : height)(x, z) + lift, z];
   for (const r of ROADS) {
     const tint = new Color(color(!!r.path));
     const half = r.w / 2 + wider;
@@ -343,6 +346,7 @@ function photoWall(b: Building, [ax, az]: number[], [bx, bz]: number[], plain: P
       continue;
     }
     if (len < 5) continue;
+    const tones = f ? b.block!.colours?.map((c) => new Color(c)) : undefined;
     const spans = here && !f ? [[0.4, mid - wide - 0.1], [mid + wide + 0.1, len - 0.4]] : bank && !f ? [] : [[0.4, len - 0.4]];
     // upstairs the boxes are deep and stand on a slope of concrete, downstairs they sit on a thick wall
     const deep = f ? 1.15 : 0.55;
@@ -362,12 +366,20 @@ function photoWall(b: Building, [ax, az]: number[], [bx, bz]: number[], plain: P
         box(from, to, y0, y1, deep, C3.SLAB);
         edge(from, to, y0, y1, deep + 0.006, C3.SLAB);
       }
-      flat(from, to, y, head - 0.16, 0.02, INNER);
+      if (!tones) flat(from, to, y, head - 0.16, 0.02, INNER);
       for (let i = 0; i <= n; i++) {
         // every fifth fin is a thick one, like on the real thing
         const thick = i % 5 && i < n ? 0.065 : 0.15;
         const d = Math.min(to - thick, Math.max(from + thick, from + i * w));
         box(d - thick, d + thick, y, head - 0.16, deep - 0.03, C3.FIN);
+        if (i < n && tones) {
+          // Architecture: every box is painted inside, one colour after the other
+          const c = tones[(i + f) % tones.length];
+          const [l, r, top] = [d + thick + 0.008, from + (i + 1) * w - 0.075, head - 0.168];
+          flat(l, r, y, top, 0.02, c);
+          for (const s of [l, r]) plain.quad(at(s, 0, y), at(s, deep - 0.05, y), at(s, deep - 0.05, top), at(s, 0, top), c);
+          plain.quad(at(l, 0, top), at(r, 0, top), at(r, deep - 0.05, top), at(l, deep - 0.05, top), c);
+        }
         if (i < n) pane(d + thick + 0.14, d + w - 0.24, y + 0.04, head - 0.26, 0.05, (b.id + f * 5 + i * 3) % 7, f ? DIM : C3.WHITE);
       }
     }
@@ -480,6 +492,9 @@ export function Campus({ onWalk }: { onWalk: (e: ThreeEvent<MouseEvent>) => void
       <Hostel bay={bay} />
       <Girls stones={stones} />
       <Racing />
+      <Architecture skin={skin} />
+      <Tower stones={stones} />
+      <Around />
       <Wicket />
       <MainGate />
       <Boards stones={stones} skin={skin} />

@@ -10,20 +10,20 @@ import { Hedge } from "./plants.tsx";
 
 /** The way up to STES Racing between D1 and D2, after a photo: red tiles, low walls with black pipes, bushes and palms. Measured along its line: x to the left (north), z on and up. */
 
-const { line, low, landing, end, half, rise } = RACING;
+const { line, walk, foot, landing, end, half, rise } = RACING;
 const { x: X, z: Z, r: TURN } = along(line, 0, 0);
-const MID = racingStep(low + 1);
+const MID = racingStep(foot + 1);
 const TOP = racingStep(end);
 const FACE = [0.08, 0.08, 0.17, 0.17]; // the middle of one stone, for everything upright
 
 function tiles() {
   const pile = new Pile();
-  const [red, worn, edge, stone] = ["#c4705a", "#b0604c", "#7d4a3c", "#a39d92"].map((c) => new Color(c));
+  const [red, worn, edge, stone, plain] = ["#c4705a", "#b0604c", "#7d4a3c", "#a39d92", "#b9b2a6"].map((c) => new Color(c));
   const flat = (x0: number, x1: number, z0: number, z1: number, y: number, c: Color) => pile.quad([x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0], c, [x0 / 2.4, z1 / 2.4, x1 / 2.4, z0 / 2.4]);
   for (let d = 0; d < end; d++) {
     const y = racingStep(d + 0.5) + 0.01;
-    const wide = d >= low && d < low + landing ? 4.7 : half;
-    flat(-wide, wide, d, d + 1, y, d % 3 ? red : worn);
+    const wide = d >= foot && d < foot + landing ? 4.7 : half;
+    flat(-wide, wide, d, d + 1, y, d < walk ? plain : d % 3 ? red : worn);
     const before = d ? racingStep(d - 0.5) : y - rise - 0.3;
     if (y - before > 0.05) pile.quad([half, before - 0.05, d], [-half, before - 0.05, d], [-half, y, d], [half, y, d], edge, FACE);
   }
@@ -103,7 +103,7 @@ export function Racing() {
         <mesh geometry={m.tiles} castShadow receiveShadow><meshStandardMaterial vertexColors map={m.slabs} roughness={0.7} side={DoubleSide} /></mesh>
         <mesh geometry={pipes} castShadow>{look("#1c1d1f", 0.5)}</mesh>
         {[-1, 1].map((s) => (
-          <group key={s} position={[s * 3.95, MID, low + landing / 2]} rotation-y={(-s * Math.PI) / 2}>
+          <group key={s} position={[s * 3.95, MID, foot + landing / 2]} rotation-y={(-s * Math.PI) / 2}>
             <mesh geometry={portal.white} castShadow receiveShadow>{look("#e9e6de")}</mesh>
             <mesh geometry={portal.steps} castShadow receiveShadow>{look("#a8604e")}</mesh>
             <mesh geometry={portal.dark}>{look("#1c1a19")}</mesh>
