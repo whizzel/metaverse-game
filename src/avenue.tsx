@@ -31,6 +31,8 @@ function paving() {
         // it ends where the hill begins
         if (Math.abs(at(0, from + (i + 1) * w, 0)[1] - road) > 0.3) return;
         const [x, , z] = at(0, from + (i + 0.5) * w, 0);
+        if (z < -311) return; // the road to the shops
+        if (z > -193 && z < -154 && from + i * w > 0.3) return; // the yard at C3 and the garden have their own floor
         if (x > 160.6 && Math.abs(z - PLAZA.z) < 3.4) continue; // the coloured steps start right at the road
         pile.quad(at(-e, from + i * w, up), at(e, from + i * w, up), at(e, from + (i + 1) * w, up), at(-e, from + (i + 1) * w, up), tint.clone().multiplyScalar(0.94 + roll() * 0.12));
       }

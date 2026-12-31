@@ -270,9 +270,9 @@ const d1 = BUILDINGS.find((b) => b.block?.code === "D-1")!;
 export function Corner() {
   const made = useMemo(() => {
     // the kerb bends around the corner of C1
-    const kerb = [[166.5, -311.4], [190.5, -312.6], [194.6, -311.6], [196.6, -309], [197, -303.4]];
+    const kerb = [[183.8, -312.2], [190.5, -312.6], [194.6, -311.6], [196.6, -309], [197, -303.4]];
     return {
-      red: gravel([...kerb, [193.4, -303.4], [193, -308.2], [166.5, -307.6]], "#a8705c", 0.13, 4),
+      red: gravel([...kerb, [193.4, -303.4], [193, -308.2], [183.8, -307.8]], "#a8705c", 0.13, 4),
       kerb: wall(kerb.slice(1).flatMap((q, i) => line([kerb[i], q])), 0.13, 0.17, 0.02, new Color("#8d8a83"), new Color("#a5a199")),
       low: wall(line(CORNER.wall), 0.17, 0.62, 0.05, new Color("#eceae3"), new Color("#9c988f")),
       code: plate(256, 160, "#23418f", "#fff", [["D-1", 96, 84]]),
