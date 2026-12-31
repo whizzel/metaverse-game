@@ -2,7 +2,7 @@ import { Html } from "@react-three/drei";
 import { type ThreeEvent, useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
 import { BackSide, BoxGeometry, BufferGeometry, type CanvasTexture, Color, ConeGeometry, CylinderGeometry, type DirectionalLight, DoubleSide, Float32BufferAttribute, IcosahedronGeometry, PlaneGeometry, ShaderMaterial, ShapeUtils, Vector2 } from "three";
-import { BANK, baseOf, G1, G2, BLOCK_H, BUILDINGS, type Building, CRICKET, doorway, edgeNear, FIELDS, FLOOR_H, GATE, GATE_PARTS, GROUND, height, HOSTEL, inBounds, land, porch, ROADS, roofOf, STEPS, worked } from "../shared/campus.ts";
+import { BANK, baseOf, G1, G2, BLOCK_H, BUILDINGS, type Building, CRICKET, doorway, edgeNear, FIELDS, FLOOR_H, GATE, GATE_PARTS, GROUND, height, HOSTEL, inBounds, land, porch, RACING_SHEDS, ROADS, roofOf, STEPS, worked } from "../shared/campus.ts";
 import type { Spot } from "../shared/plan.ts";
 import { game, plan, stage } from "./game.ts";
 import { join, Many, type Part, type Place } from "./furniture.tsx";
@@ -14,6 +14,7 @@ import { Corner, Hall, Lodge, Shops } from "./shops.tsx";
 import { Cars } from "./cars.tsx";
 import { Hostel } from "./hostel.tsx";
 import { Girls } from "./girls.tsx";
+import { Racing, D2Front } from "./racing.tsx";
 import { Stage } from "./stage.tsx";
 import { South } from "./south.tsx";
 import { North } from "./north.tsx";
@@ -105,8 +106,8 @@ export function world(g: BufferGeometry) {
 /** Strips laid over the hills, `wider` than the road itself. */
 function strips(wider: number, lift: number, color: (path: boolean) => string) {
   const pile = new Pile();
-  // the road in front of Kashibai Navale and at the coloured steps passes under the steps, not over them
-  const on = (x: number, z: number) => [x, ((z > 78 && z < 95) || (x > 160 && x < 163 && Math.abs(z + 247) < 4) ? land : height)(x, z) + lift, z];
+  // the road in front of Kashibai Navale, at the coloured steps, at D2 and at the way to STES Racing passes under the steps, not over them
+  const on = (x: number, z: number) => [x, ((z > 78 && z < 95) || (x > 160 && x < 163 && Math.abs(z + 247) < 4) || (x > 204 && x < 212 && z > -254 && z < -210) ? land : height)(x, z) + lift, z];
   for (const r of ROADS) {
     const tint = new Color(color(!!r.path));
     const half = r.w / 2 + wider;
@@ -378,7 +379,7 @@ function blocks() {
   const plain = new Pile(); // roofs, ledges, plinths
   const photo = new Pile();
   for (const b of BUILDINGS) {
-    if (b.id === HOSTEL.id || b === G1 || b === G2) continue;
+    if (b.id === HOSTEL.id || b === G1 || b === G2 || RACING_SHEDS.includes(b)) continue;
     const tint = new Color(b.college ? "#efdcb8" : OWN[b.id] ?? PAINT[b.id % PAINT.length]);
     const trim = b.college ? new Color("#a4472f") : tint.clone().multiplyScalar(0.72);
     const roof = new Color("#b9ada0");
@@ -478,6 +479,7 @@ export function Campus({ onWalk }: { onWalk: (e: ThreeEvent<MouseEvent>) => void
       <Cars />
       <Hostel bay={bay} />
       <Girls stones={stones} />
+      <Racing />
       <Wicket />
       <MainGate />
       <Boards stones={stones} skin={skin} />
@@ -492,7 +494,7 @@ function Boards({ stones, skin }: { stones: CanvasTexture; skin: CanvasTexture }
     const k = b.block!;
     const maroon = k.style === "framed";
     const blue = k.board.startsWith("SMT");
-    return { k, y: baseOf(b), r: doorway(b).r, name: k.style === "hall" ? undefined : nameBoard(k.board, maroon ? "#7c1f2c" : blue ? "#27468f" : undefined), side: k.style === "fins" && k.out < 3 ? nameBoard(k.board, undefined, true) : undefined, depts: k.code ? boards(k.code, k.depts!) : undefined };
+    return { k, y: baseOf(b), r: doorway(b).r, name: k.style === "hall" ? undefined : nameBoard(k.board, maroon ? "#7c1f2c" : blue ? "#27468f" : undefined), side: k.style === "fins" && k.out < 3 ? nameBoard(k.board, undefined, true) : undefined, depts: k.depts ? boards(k.code!, k.depts) : undefined };
   }), []);
   return made.map(({ k, y, r, name, side, depts }) => (
     <group key={k.door.x} position={[k.door.x, y, k.door.z]} rotation-y={r}>
@@ -502,7 +504,8 @@ function Boards({ stones, skin }: { stones: CanvasTexture; skin: CanvasTexture }
       {depts && <mesh position={[k.aside ?? 0, k.out > 3 ? 4.12 : 4.28, k.out > 3 ? k.out : 0.06]}><planeGeometry args={[1 + 3.6 * k.depts!.length, 0.8]} /><meshStandardMaterial map={depts} roughness={0.7} /></mesh>}
       {k.style === "ledge" && porch(k).map(([x, z, w]) => <mesh key={x} position={[x, 0.4, z]} castShadow receiveShadow><boxGeometry args={[w, 4.8, w]} /><meshStandardMaterial color="#efece4" roughness={0.9} /></mesh>)}
       {k.code === "C-3" && <Doors />}
-      {k.photo && k.code !== "C-3" && <Gate block={k} />}
+      {k.photo && k.code !== "C-3" && k.code !== "D-2" && <Gate block={k} />}
+      {k.code === "D-2" && <D2Front />}
       {k.marathi && <Marathi text={k.marathi} />}
       {k.style === "hall" && <Stage doorPos={k.door} r={r} base={y} stones={stones} skin={skin} />}
     </group>

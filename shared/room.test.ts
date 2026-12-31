@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { AVENUE, BANK, buildingAt, BUILDINGS, campus, CRICKET, CURB, ENTRIES, GATE, height, HOSTEL, inBounds, land, lane, PARKING, PLAZA, ROADS, roofOf, SHOPS, STEPS, TREES } from "./campus.ts";
+import { along, AVENUE, BANK, buildingAt, BUILDINGS, campus, CRICKET, CURB, ENTRIES, GATE, height, HOSTEL, inBounds, land, lane, PARKING, PLAZA, RACING, ROADS, roofOf, SHOPS, STEPS, TREES } from "./campus.ts";
 import { sees } from "../src/sight.ts";
 import { cafe, clear, DOOR, free, route, SEATS, step } from "./room.ts";
 
@@ -137,6 +137,18 @@ test("the coloured steps go from the road to the flat stone court between C1 and
   assert.deepEqual([172, 181, 190].map((x) => Math.round((height(x, PLAZA.z) - PLAZA.y) / PLAZA.rise)), [0, 1, 2]);
   for (let x = PLAZA.x0 + 0.1; x < PLAZA.x1; x += 0.5) for (let z = PLAZA.z0 + 0.8; z < PLAZA.z1 - 0.8; z += 0.5) assert.ok(land(x, z) < height(x, z), `grass on the court at ${x}, ${z}`);
   assert.ok(campus.clear({ x: f.x - 2, z: f.z }, { x: 201, z: f.z }), "straight on to the road at D1");
+});
+
+test("from the coloured steps you can go straight up to STES Racing, with a landing between D1 and D2", () => {
+  const at = (d: number, off = 0) => along(RACING.line, d, off);
+  assert.ok(campus.route({ x: STEPS[0].x - 2, z: STEPS[0].z }, at(49)).length, "a way up");
+  assert.ok(campus.clear(at(-1), at(49)), "nothing on the steps");
+  const mid = RACING.low + RACING.landing / 2;
+  for (const s of [-1, 1]) {
+    assert.ok(campus.clear(at(mid), at(mid, s * 3.4)), "to the doors on both sides");
+    assert.ok(!campus.clear(at(9), at(9, s * 3)), "a wall beside the steps");
+    assert.equal(height(at(mid, s * 3.4).x, at(mid, s * 3.4).z), height(at(mid).x, at(mid).z));
+  }
 });
 
 test("the shops are north of the road, next to it and not on it", () => {

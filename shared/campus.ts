@@ -19,7 +19,7 @@ export type Block = {
   /** the best place to see it from, when that isn't just across the road */
   from?: Spot;
   /** the ground floor lies this much above the ground in front, with steps up to it */
-  raise?: number;
+  /** steps up to the door, five when not given */ steps?: number; raise?: number;
   /** a second board on the wall, in Marathi */
   marathi?: string;
   /** walls redone closely after a photo */
@@ -46,7 +46,7 @@ const NAMES: [id: number, name: string, block: Block][] = [
   [360291919, "C2 Engineering Sciences", { style: "fins", board: SCOE, code: "C-2", depts: ["Engineering Sciences"], door: { x: 168.8, z: -212 }, out: 2.4, photo: true }],
   [360291923, "C3 Computer & IT", { style: "fins", board: SCOE, code: "C-3", depts: ["Information Technology", "Computer Engineering"], door: { x: 149.4, z: -135 }, out: 2.4, aside: -8, from: { x: 144, z: -156 }, photo: true }],
   [360303604, "D1 Civil & Biotech", { style: "fins", board: SCOE, code: "D-1", depts: ["Civil Engineering"], door: { x: 205.45, z: -285 }, out: 3.1, photo: true }],
-  [360303602, "D2 Mechanical", { style: "fins", board: SCOE, code: "D-2", depts: ["Mechanical Engineering"], door: { x: 215.45, z: -216.7 }, out: 4.9, photo: true }],
+  [360303602, "D2 Mechanical", { style: "fins", board: SCOE, code: "D-2", door: { x: 215.45, z: -216.7 }, out: 4.9, raise: 1.5, steps: 9, from: { x: 205.6, z: -216.4 }, photo: true }],
   [360291921, "Cultural Center", { style: "hall", board: "SINHGAD CULTURAL CENTER", door: { x: 190.7, z: -165.6 }, out: 1.2, from: { x: 209, z: -160 } }],
   [360291918, "College of Pharmacy", { style: "fins", board: "SINHGAD COLLEGE OF PHARMACY", door: { x: 140.9, z: -86.6 }, out: 2.4, marathi: "सिंहगड कॉलेज ऑफ फार्मसी", photo: true }],
   [360291726, "Dental College", { style: "framed", board: "SINHGAD DENTAL COLLEGE AND HOSPITAL", door: { x: 98.4, z: -349.3 }, out: 2, from: { x: 106.5, z: -364 } }],
@@ -115,6 +115,15 @@ export const lane = (x: number, z: number) => along(LANE, z, -x);
 export const GIRLS = { x0: 7, x1: 28, g1: [0, 66], g2: [74, 134], door: 20, gate: { z0: 68.2, z1: 71.4, x: 3.2 }, porch: { x: 11, end: 23, up: 8, rise: 0.17, tread: 0.32 } };
 /** A long low shed on the road, just south of the gate. */
 export const SVCP = { x0: 2.9, x1: 6.95, z0: 74.6, z1: 94.6 };
+/** From the road between D1 and D2 up to STES Racing: a flight, a landing with a way into both buildings, and another flight. Every step is a metre deep. `at` is so far along the line. */
+export const RACING = { line: [[206.4, -250.1], [258, -253.1]] as P[], y: 51.92, rise: 0.17, low: 18, landing: 6, high: 10, end: 50, half: 1.8 };
+export const racingStep = (d: number) => {
+  const { y, rise, low, landing, high } = RACING;
+  const n = d < low + landing ? Math.min(low, Math.floor(d) + 1) : low + Math.min(high, Math.floor(d - low - landing) + 1);
+  return y + rise * Math.max(0, n);
+};
+/** The sheds of STES Racing, from a satellite picture: x0, z0, x1, z1. The way ends at the first one. */
+export const SHEDS = [[259, -271, 279.5, -249.6], [261, -248.6, 276, -231]];
 /** The wall around SpringDale: ground, pool and school. The only way in is the gate next to Manju. */
 export const COMPOUND: P[][] = [
   [[107.8, -381.3], [110, -379], [114.9, -370], [115.6, -350], [116.6, -333], [121, -328.4], [199.7, -328.4], [199.7, -323.2]],
@@ -199,6 +208,9 @@ const hostel = (id: number, [z0, z1]: number[], floors: number): Building => {
 export const G1 = hostel(1, GIRLS.g1, 5);
 export const G2 = hostel(2, GIRLS.g2, 4);
 BUILDINGS.push(G1, G2);
+// ids that end up without a water tank on the roof
+export const RACING_SHEDS = SHEDS.map(([a, b, c, d], i): Building => ({ id: 4 + i * 4, base: racingStep(RACING.end), p: [[a, b], [c, b], [c, d], [a, d]], area: (c - a) * (d - b), floors: 1, college: false, mid: { x: (a + c) / 2, z: (b + d) / 2 } }));
+BUILDINGS.push(...RACING_SHEDS);
 
 /* ---------- hills ---------- */
 
@@ -242,6 +254,8 @@ const FLATS = ([
   { p: rect(-74, -396, 27, -362), y: 38.3, skirt: 14 },
   { p: FIELDS.find((f) => f.id === 1160822415)!.p, y: 50.2, skirt: 12 },
   { p: rect(205, -368, 234, -339), y: 55.3, skirt: 3 },
+  // the yard of STES Racing
+  { p: rect(255, -273, 281, -230), y: racingStep(RACING.end) - 0.1, skirt: 12 },
   // the yard behind the gate of the girls hostels
   { p: [[3, 66], [22, 66], [22, 74], [3, 74]].map(([x, z]): P => { const s = lane(x, z); return [s.x, s.z]; }), y: YARD_Y, skirt: 4 },
   { p: rect(PLAZA.x0, PLAZA.z0, PLAZA.x1, PLAZA.z1), y: PLAZA.y + PLAZA.rise * 2 - 0.04, skirt: 10 },
@@ -281,6 +295,12 @@ for (const b of BUILDINGS) if (b.block) {
 // the wide tar in front of Dental, as high as the road
 const FRONT = STREETS.find((r) => r.p.some(([x, z]) => Math.hypot(x - 108, z + 326) < 1))!;
 level([113, -330], [101, -400], 7, ([x, z]) => { const n = nearest(FRONT.p, x, z, false); return hill(n.x, n.z); });
+// the ground beside the way to STES Racing goes up with it
+for (const [a, b] of [[0.5, 18], [18, 24], [24, 34], [34, 50]]) {
+  const [p, q] = [a, b].map((d) => along(RACING.line, d, 0));
+  const [low, high] = [racingStep(a) - (a < 1 ? 0.25 : 0.2), racingStep(b - 0.01) - 0.2];
+  level([p.x, p.z], [q.x, q.z], 4.6, ([x]) => low + ((high - low) * (x - p.x)) / (q.x - p.x));
+}
 // a level place to stand at the sunset point
 const view = hill(112, -318);
 level([115.3, -311.5], [109.5, -314.5], 3, () => view);
@@ -331,6 +351,12 @@ const beside7 = ROADS.filter((r) => r.p.some(([x, z]) => x > 40 && x < 175 && z 
 /** The ground, without the steps built on it. The parking is a flat shelf cut into it. */
 export function land(x: number, z: number) {
   const y = shelved(x, z);
+  if (x > 206 && x < 258 && z > -260 && z < -243) {
+    // never through the steps to STES Racing
+    const [[ax, az], [bx, bz]] = RACING.line;
+    const d = ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / Math.hypot(bx - ax, bz - az);
+    return d > 0 && d < RACING.end ? Math.min(y, racingStep(d) - 0.18) : y;
+  }
   if (x < 87 || x > 119 || z < -315 || z > -276) return y;
   // the parking of Dental is cut into the slope last, with steep banks
   const d = inside(DENTAL_PARKING, x, z) ? 0 : nearest(DENTAL_PARKING, x, z).d / 3.2;
@@ -403,7 +429,16 @@ export const STEPS = [
   ...BUILDINGS.filter((b) => b.block?.raise).map(terrace),
   ...openStage(),
   hostelSteps(),
+  ...racingWay(),
 ];
+function racingWay(): Steps[] {
+  const { line, end, half, low, landing } = RACING;
+  const [a, b] = [along(line, 0, 0), along(line, low, 0)];
+  return [
+    { ...a, name: "Way to STES Racing", width: half * 2, tread: 1, levels: Array.from({ length: end }, (_, i) => racingStep(i + 0.5)), walls: false, own: true },
+    { ...b, width: 9.4, tread: landing, levels: [racingStep(low + 1)], walls: false, own: true },
+  ];
+}
 /** Wide low steps of stone that look at the stage across the road. They are round on the north side. */
 function amphitheatre(): Steps {
   const { x, z, r } = lane(4, -13.6);
@@ -430,15 +465,15 @@ function hostelSteps(): Steps {
 }
 // the door of G1 is at the top of the open steps, both others are on the porch
 G1.base = STEPS[1].levels[11];
-G2.base = STEPS.at(-1)!.levels.at(-1)!;
+G2.base = STEPS.find((f) => f.width === 7.9)!.levels.at(-1)!;
 /** Five steps up to a porch, and its floor. */
 function terrace(b: Building): Steps {
-  const { door, out, raise } = b.block!;
+  const { door, out, raise, steps = 5 } = b.block!;
   const { r } = doorway(b);
   const long = out + 1.4;
   const count = Math.ceil(long / 0.3);
   const low = land(door.x, door.z);
-  return { x: door.x + Math.sin(r) * long, z: door.z + Math.cos(r) * long, r: r + Math.PI, width: 10.6, tread: long / count, levels: Array.from({ length: count }, (_, i) => low + 0.06 + raise! * Math.min(1, (i + 1) / 5)), walls: false };
+  return { x: door.x + Math.sin(r) * long, z: door.z + Math.cos(r) * long, r: r + Math.PI, width: b.block!.steps ? 8 : 10.6, ...(b.block!.steps && { own: true as const }), tread: long / count, levels: Array.from({ length: count }, (_, i) => low + 0.06 + raise! * Math.min(1, (i + 1) / steps)), walls: false };
 }
 /** Three steps up from the parking, and a path to the road in front of C3. */
 function link(x: number, z: number, count: number): Steps {
@@ -549,6 +584,16 @@ export const LANE_PARTS = {
   solid({ x, z }, r, Object.values(LANE_PARTS).flat(), true);
   solid({ x, z }, r, [[(SVCP.x0 + SVCP.x1) / 2, (SVCP.z0 + SVCP.z1) / 2, SVCP.x1 - SVCP.x0, SVCP.z1 - SVCP.z0], [4.6, 1, 0.6, 0.6]]);
 }
+/** The low walls beside the way to STES Racing, open at the landing, and the two side walls at the steps of D2. */
+export const RACING_WALLS = [[0.6, 17.6], [24.4, 46]];
+for (const [a, b] of RACING_WALLS) for (const s of [-1, 1]) {
+  const m = along(RACING.line, (a + b) / 2, s * (RACING.half + 0.16));
+  solid(m, m.r, [[0, 0, 0.32, b - a]], true);
+}
+{
+  const d2 = BUILDINGS.find((b) => b.block?.code === "D-2")!;
+  solid(d2.block!.door, doorway(d2).r, [-4.15, 4.15].map((x) => [x, 4.2, 0.3, 1.6]));
+}
 /** On the stone court: x, z, turn. Railings (from, to) stand along its edge above the road, and in front of the palms at the wall of C1. */
 export const PLAZA_THINGS = {
   bench: { x: 177.4, z: -253.6, r: -0.35 }, board: { x: 187.6, z: -254.2, r: 0 }, lamp: { x: 183, z: -238.6, r: Math.PI },
@@ -645,6 +690,7 @@ export const CARS: (Spot & { r: number; look: number })[] = [];
     CARS.push({ x: 199.6 - (z + 315) * -0.06, z, r: 0.06, look: z % 2 ? 0 : 3 });
     solid(CARS.at(-1)!, 0.06, [[0, 0, 1.75, 4]], true);
   }
+  park(200.4, -257, 0.07); // the one at the foot of the way to STES Racing
   // four cars parked in the lane east of the swimming pool, seen in the satellite photo
   for (const z of [-341, -345, -349, -353]) park(237.2, z, Math.PI / 2);
   // under the wall of C3 and Pharmacy, across the road from the girls hostels
@@ -814,6 +860,9 @@ export const TREES: Tree[] = (() => {
 // tall dark trees between the road and the girls hostels, and around their gate
 for (let i = 0; i < 10; i++) TREES.push({ ...lane(4.7, 6 + i * 6), s: 0.62 + (i % 3) * 0.08, kind: [1, 2, 1, 0][i % 4] });
 for (const [x, z, s, kind] of [[6.3, 72.9, 0.5, 1], [4, 96.2, 0.6, 2], [3.6, 98, 0.4, 4], [4.7, 104, 0.7, 1], [4.7, 111, 0.65, 0], [4.7, 118, 0.7, 2], [4.7, 126, 0.7, 1], [30.6, -22, 0.8, 2], [33.4, -30, 0.9, 0]]) TREES.push({ ...lane(x, z), s, kind });
+// palms on both sides of the way to STES Racing, and the tall one at the entrance of D2
+for (const [i, d] of [3, 7.5, 12, 16.2, 26.5, 30.5, 35, 40, 44].entries()) for (const s of [-1, 1]) TREES.push({ ...along(RACING.line, d + (s > 0 ? 1.1 : 0), s * 3.1), s: 0.62 + ((i * 2 + s) % 3) * 0.1, kind: 4 });
+TREES.push({ x: 210.4, z: -211.2, s: 0.55, kind: 3 });
 for (const t of BALLS) TREES.push({ ...t, s: 1, kind: 5 });
 // palms along the front of Kashibai Navale
 for (let x = 154; x < 219; x += 4.4) if (Math.abs(x - 191) > 8) TREES.push({ x, z: 89 + (x - 151) * 0.058 - 1.9, s: 0.75, kind: 4 });
@@ -1051,6 +1100,7 @@ const LANDMARKS: Landmark[] = [
   { name: "Girls Hostel G2", at: G2.mid, ...lane(8, 70), r: lane(0, 0).r + Math.PI / 2 },
   { name: "S.V.C.P. Canteen", at: lane(3, 84), ...lane(-1.9, 73), r: lane(0, 0).r + 0.62 },
   { name: "SKN Main Office", at: BUILDINGS.find((b) => b.id === 360497336)!.mid, ...lane(31.8, -6), r: lane(0, 0).r + 0.35 },
+  { name: "STES Racing", at: RACING_SHEDS[0].mid, ...along(RACING.line, 44, 0) },
   { name: "Main Gate", at: GATE, x: GATE.x - Math.sin(GATE.r) * 11, z: GATE.z - Math.cos(GATE.r) * 11, r: GATE.r },
 ];
 

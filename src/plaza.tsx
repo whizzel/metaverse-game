@@ -87,7 +87,7 @@ const bamboo: BufferGeometry = join(Array.from({ length: 17 }, (_, i): Part[] =>
 }).flat());
 
 /** The way from the court up to the road at D1. */
-const WAY = [[x1 - 0.1, cz - 3], [x1 - 0.1, cz + 3], [202, cz + 3], [202, cz - 3]];
+const WAY = [[x1 - 0.1, cz - 4.6], [x1 - 0.1, cz + 1.4], [202, cz - 0.4], [202, cz - 5.8]];
 
 export function Plaza() {
   const path = useMemo(() => gravel(WAY, "#8f8a82", 0.05, 5), []);
