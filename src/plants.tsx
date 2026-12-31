@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { BufferGeometry, Color, CylinderGeometry, DoubleSide, Float32BufferAttribute, type Material, Vector3 } from "three";
+import { BufferGeometry, Color, ConeGeometry, CylinderGeometry, DoubleSide, Float32BufferAttribute, type Material, Vector3 } from "three";
 import { CRICKET, height, HEDGES, TREES } from "../shared/campus.ts";
 import { dice } from "../shared/plan.ts";
 import { join, Many, type Part, type Place } from "./furniture.tsx";
@@ -178,4 +178,23 @@ export function Plants() {
 export function Hedge({ at: rows }: { at: Place[] }) {
   const leaf = useMemo(leafage, []);
   return <Many geometry={clipped} at={rows}><meshStandardMaterial ref={leafy} map={leaf.color} alphaMap={leaf.shape} alphaTest={0.42} vertexColors side={DoubleSide} roughness={0.75} /></Many>;
+}
+
+/** A tall araucaria, the tree that looks like a Christmas tree: rings of long branches that rise a little at the tips. */
+const araucaria = join(Array.from({ length: 17 }, (_, i) => i).flatMap((i) => {
+  const long = 2.7 * (1 - i / 18.5) + 0.25;
+  return Array.from({ length: 7 }, (_, k): Part[] => {
+    const a = (k * Math.PI * 2) / 7 + i * 0.7;
+    const at = (d: number, up: number): [number, number, number] => [Math.sin(a) * d, 2.6 + i * 0.84 + up, Math.cos(a) * d];
+    return [[new ConeGeometry(0.2, long, 5), ...at(long / 2, 0), Math.PI / 2 - 0.06, a], [new ConeGeometry(0.34, long * 0.62, 5).scale(1, 1, 0.4), ...at(long * 0.66, 0.05), Math.PI / 2 - 0.22, a]];
+  }).flat();
+}));
+const mast = new CylinderGeometry(0.05, 0.26, 17.4, 9).translate(0, 8.1, 0);
+export function Araucaria({ at }: { at: [number, number, number] }) {
+  return (
+    <group position={at}>
+      <mesh geometry={mast} castShadow><meshStandardMaterial color="#5d5044" roughness={0.95} /></mesh>
+      <mesh geometry={araucaria} castShadow receiveShadow><meshStandardMaterial color="#35542f" roughness={0.95} flatShading /></mesh>
+    </group>
+  );
 }

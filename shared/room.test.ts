@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { AVENUE, BANK, buildingAt, BUILDINGS, campus, CRICKET, CURB, ENTRIES, GATE, height, HOSTEL, inBounds, land, PARKING, PLAZA, ROADS, roofOf, SHOPS, STEPS, TREES } from "./campus.ts";
+import { AVENUE, BANK, buildingAt, BUILDINGS, campus, CRICKET, CURB, ENTRIES, GATE, height, HOSTEL, inBounds, land, lane, PARKING, PLAZA, ROADS, roofOf, SHOPS, STEPS, TREES } from "./campus.ts";
 import { sees } from "../src/sight.ts";
 import { cafe, clear, DOOR, free, route, SEATS, step } from "./room.ts";
 
@@ -113,6 +113,20 @@ test("the iron stairs go down to the parking, and a road from there up to the co
   for (const x of [112.6, 113.7, 114.8]) for (let z = -313; z < -293; z += 0.25) assert.ok(land(x, z) < height(x, z) - 0.03, `grass on the stairs at ${x}, ${z}`);
   for (const [a, b] of [[{ x: 113, z: -315 }, { x: 108, z: -289 }], [{ x: 108, z: -289 }, { x: 125, z: -235 }]]) assert.ok(campus.route(a, b).length, "a way");
   for (const [x, z] of [[126, -301], [121, -304], [119, -297]]) assert.ok(!campus.clear({ x: 121, z: -312 }, { x, z }), "the yard is locked");
+});
+
+test("you can go up on the open stage, and both girls hostels have one gate", () => {
+  const cc = BUILDINGS.find((b) => b.id === 360291921)!;
+  const { x, z } = cc.block!.door;
+  const stage = { x: x - 2, z: z - 0.5 };
+  assert.ok(campus.free(stage.x, stage.z) && height(stage.x, stage.z) > land(x, z) + 1, "the floor of the stage");
+  const end = campus.route({ x: 209, z: -160 }, stage).at(-1)!;
+  assert.ok(Math.hypot(end.x - stage.x, end.z - stage.z) < 0.1, "a way up");
+  // the gate stands open, the sheets next to it and the back of the yard do not
+  const [road, yard] = [lane(0, 69.8), lane(9, 69.8)];
+  assert.ok(campus.clear(road, yard), "in through the gate");
+  for (const d of [67.2, 73]) assert.ok(!campus.clear(lane(0, d), lane(5, d)), `the sheets at ${d}`);
+  assert.ok(!campus.clear(yard, lane(31, 69.8)), "no way out at the back");
 });
 
 test("two low round steps lead from the road to the coloured steps", () => {
