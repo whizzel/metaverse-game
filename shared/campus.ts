@@ -154,6 +154,8 @@ export const ARROWS = { x: 158.6, z: -4.9, r: Math.PI + 0.2 };
 export const C3_BACK = { ...wallAt([173.8, -152.8], [157.7, -157.3]), at: 6.46 };
 export const SIOM_SIDE = { ...wallAt([135.1, 114.3], [136.7, 89.6]), at: 19 };
 export const CHITALE = { x: -6.6, w: 6.4 };
+/** Red steps beside the road between the shops and the bank: four up, a landing with two benches, four more, another landing. `x` and `z` are the middle of the lowest step. */
+export const RED = { x: 170, z: -310.1, width: 3.6, tread: 0.35, up: 4, landing: 16, rise: 0.15, bins: [175.85, 176.75], entry: { x: 170.6, z: -307.4 } };
 /** The wall around SpringDale: ground, pool and school. The only way in is the gate next to Manju. */
 export const COMPOUND: P[][] = [
   [[107.8, -381.3], [110, -379], [114.9, -370], [115.6, -350], [116.6, -333], [121, -328.4], [199.7, -328.4], [199.7, -323.2]],
@@ -187,7 +189,7 @@ export const CANTEEN = { x: 183, z: 118.6, w: 22, d: 5 };
 export const STAIR = { x: 169.3, z: 114.6 };
 export const TERRACE_WALL = { x: 191, z: 122.2, w: 70, d: 0.5 };
 /** Steel barriers that stand around on the parking. */
-export const BARRIERS = [[186, 77, 0.1], [189.4, 77.6, -0.1], [205, 72, 1.4], [205.4, 69, 1.6], [187.5, 60, 1.5], [207.6, -315.6, 0.5]].map(([x, z, r]) => ({ x, z, r }));
+export const BARRIERS = [[186, 77, 0.1], [189.4, 77.6, -0.1], [205, 72, 1.4], [205.4, 69, 1.6], [187.5, 60, 1.5], [207.6, -315.6, 0.5], [169.4, -308.6, Math.PI / 2]].map(([x, z, r]) => ({ x, z, r }));
 export const SHED = { x: 59, z: -405, r: -0.62, w: 32, d: 9 };
 
 const middle = (p: P[]): Spot => ({ x: p.reduce((s, q) => s + q[0], 0) / p.length, z: p.reduce((s, q) => s + q[1], 0) / p.length });
@@ -469,6 +471,7 @@ export const STEPS = [
   ...openStage(),
   hostelSteps(),
   ...racingWay(),
+  redSteps(),
   ...raisedWays(),
 ];
 function racingWay(): Steps[] {
@@ -479,6 +482,17 @@ function racingWay(): Steps[] {
     { ...b, width: 9.4, tread: landing, levels: [racingStep(foot + 1)], walls: false, own: true },
   ];
 }
+function redSteps(): Steps {
+  const { x, z, width, tread, up, landing, rise } = RED;
+  // a landing is never lower than the hill under it
+  const hill = (from: number, to: number) => Math.max(...Array.from({ length: to - from + 1 }, (_, i) => [-1, 0, 1].map((s) => land(x + (from + i) * tread, z + (s * width) / 2))).flat()) + 0.06;
+  const foot = land(x, z);
+  const first = Math.max(foot + up * rise, hill(up, up + landing));
+  const second = Math.max(first + up * rise, hill(2 * up + landing, 2 * (up + landing)));
+  return { x, z, r: Math.PI / 2, width, tread, walls: false, own: true, levels: Array.from({ length: 2 * (up + landing) }, (_, i) => i < up + landing ? foot + (first - foot) * Math.min(1, (i + 1) / up) : first + (second - first) * Math.min(1, (i + 1 - up - landing) / up)) };
+}
+export const RED_STEPS = STEPS.find((s) => s.x === RED.x && s.z === RED.z)!;
+export const RED_BENCHES = [172.75, 174.75, 179.8, 182].map((x) => ({ x, z: RED.z + RED.width / 2 - 0.42, r: Math.PI }));
 /** What was built after the walk of 31 December: the way along Architecture, the one along Pharmacy, the stairs next to C3, those in the garden, and those of Post Graduate Studies. */
 function raisedWays(): Steps[] {
   const along = (f: Pose) => f.r + Math.PI / 2;
@@ -735,6 +749,11 @@ for (const line of LOW_WALLS) for (const w of line.slice(1).map((b, i) => ({ a: 
   solid(ROCKETRY, ROCKETRY.r, [-1.35, 1.35].map((x) => [at + x, thick + path / 2, 0.24, path]), true);
   solid(HALL, HALL.r, [HALL.wing / 2, HALL.long - HALL.wing / 2].map((x) => [x, HALL.out / 2, HALL.wing, HALL.out]));
   solid(PG, PG.r, [[PG.stairs - 1.6, PG.width + 0.1, 3.4, 0.08], [PG.stairs - PG.tread * (PG.count + 4) - 0.1, PG.width / 2, 0.1, PG.width]], true);
+  // the red steps: benches, bins, the bushes behind them
+  for (const b of RED_BENCHES) solid(b, 0, [[0, 0, 1.7, 0.6]], true);
+  solid({ x: (RED.bins[0] + RED.bins[1]) / 2, z: RED.z + 1.4 }, 0, [[0, 0, 1.1, 0.5]], true);
+  solid({ x: RED.x + 7.7, z: RED.z + 2.2 }, 0, [[0, 0, 12.6, 0.8]], true);
+  solid(RED.entry, 0, [[0, 0, 0.6, 0.12]], true);
   // the gate of Architecture, the board with arrows, the block in front of the door of C3, the stair tower and shop
   solid(ARCH, ARCH.r, [[from - 1, deep + 0.15, 1.9, 0.1]], true);
   solid(ARROWS, ARROWS.r, [[0, 0, 2.2, 0.2]], true);
@@ -933,6 +952,11 @@ export const BIKES = ROWS_OF_BIKES.flatMap(([x, z, n], row) => {
 });
 // along the trees across the road from the canteen
 for (let i = 0; i < 62; i++) if (i % 9 !== 4) BIKES.push({ x: 160 + i * 0.95, z: 131.6 + i * 0.95 * 0.075, r: Math.PI + 0.3, look: (i * 5) % 11 });
+for (const [i, x] of [160.6, 161.9, 163.4, 164.5].entries()) {
+  // along the road below the red steps
+  BIKES.push({ x, z: -311.6, r: 0.5 + i * 0.05, look: [0, 9, 2, 6][i] });
+  solid({ x, z: -311.6 }, 0.5, [[0, 0, 0.7, 1.9]], true);
+}
 BIKES.push({ ...lane(2.1, 76.4), r: lane(0, 0).r + 0.5, look: 4 }); // a black scooter in front of the canteen
 solid({ x: 189, z: 133.8 }, -0.075, [[0, 0, 59, 1.9]], true);
 /** A building at this spot, or a wall within `gap`. Not the low ones. */
@@ -941,7 +965,7 @@ export const wallNear = (x: number, z: number, gap: number) => around(x, z)?.b.f
 const TRUNK = 0.35;
 /** kind: 0 a wide rain tree, 1 a tall narrow one, 2 a dense dark ficus, 3 a royal palm, 4 a clump of small palms, 5 clipped into a ball. */
 /** Nothing is planted here. */
-const BARE: P[][] = [TOWER.yard, GARDEN.p, rect(164, -160, 190, -151), rect(176, -196, 190, -184), rect(162, -233, 169, -221), [[122, -21], [127, -14], [122.9, -5], [118.3, 12.9], [104, 9], [106, -14]], rect(150, 72, 158, 84)];
+const BARE: P[][] = [rect(168.5, -313, 185.5, -307.4), TOWER.yard, GARDEN.p, rect(164, -160, 190, -151), rect(176, -196, 190, -184), rect(162, -233, 169, -221), [[122, -21], [127, -14], [122.9, -5], [118.3, 12.9], [104, 9], [106, -14]], rect(150, 72, 158, 84)];
 export type Tree = Spot & { s: number; kind: number };
 /** The map has no trees, so these are planted: along the roads, between the road and the parking, and loosely over open ground. */
 export const TREES: Tree[] = (() => {
@@ -1022,7 +1046,8 @@ for (const t of BALLS) TREES.push({ ...t, s: 1, kind: 5 });
 for (let x = 154; x < 219; x += 4.4) if (Math.abs(x - 191) > 8) TREES.push({ x, z: 89 + (x - 151) * 0.058 - 1.9, s: 0.75, kind: 4 });
 // palms and hedges at the coloured steps, on the corner of C1, in front of D1 and around the low building
 for (const [x, z, s, kind] of [[167.4, -254, 0.95, 4], [168.3, -251.2, 0.7, 4], [168.2, -242.8, 0.7, 4], [167.2, -240.2, 0.95, 4], [180.4, -256, 0.95, 4], [182.8, -255.7, 0.8, 4], [185, -256.2, 0.95, 4],
-  ...[172, 176, 180, 184, 188, 191.6].map((x, i) => [x, -305.6 - (i % 2) * 1.4, 0.85 + (i % 3) * 0.12, 4]),
+  ...[158.6, 161, 163.4].map((x, i) => [x, -309.4 + (i % 2) * 0.9, 0.95 + (i % 2) * 0.1, 4]),
+  ...[172, 176, 180, 184, 188, 191.6].map((x, i) => [x, -305.6 - (i % 2) * (x < 185 ? 0.6 : 1.4), 0.85 + (i % 3) * 0.12, 4]),
   ...[-311, -308.4, -305.6, -302.4, -299.6].map((z, i) => [205.1, z, 0.6 + (i % 2) * 0.12, 4]),
   ...[-308.6, -302, -297.4, -293.4].map((z) => [148.6, z, 0.72, 4]), ...[128, 134, 140, 145].map((x, i) => [x, i < 2 ? -290.2 : -292.6, 0.75, i % 2 ? 4 : 2]),
 ]) TREES.push({ x, z, s, kind });

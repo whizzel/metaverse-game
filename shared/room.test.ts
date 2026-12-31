@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { along, ARCH, ARROWS, AVENUE, BANK, buildingAt, BUILDINGS, campus, CLIMB, COLOURED, CRICKET, CURB, ENTRIES, GARDEN, GATE, GATES, height, HOSTEL, inBounds, inFrame, land, lane, PARKING, PATHWAY, PG, PHARMACY, PLAZA, RACING, ROADS, roofOf, SHOPS, STEPS, TOWER, TREES } from "./campus.ts";
+import { along, ARCH, ARROWS, AVENUE, BANK, buildingAt, BUILDINGS, campus, CLIMB, COLOURED, CRICKET, CURB, ENTRIES, GARDEN, GATE, GATES, height, HOSTEL, inBounds, inFrame, land, lane, PARKING, PATHWAY, PG, PHARMACY, PLAZA, RACING, RED, RED_BENCHES, RED_STEPS, ROADS, roofOf, SHOPS, STEPS, TOWER, TREES } from "./campus.ts";
 import { sees } from "../src/sight.ts";
 import { cafe, clear, DOOR, free, route, SEATS, step } from "./room.ts";
 
@@ -258,4 +258,13 @@ test("from the tower you get to the road above, not over its railing, and the ga
   assert.ok(campus.clear(inFrame(PG, PG.stairs + 1.4, 0.6), inFrame(PG, PG.stairs - 3.6, 0.6)), "up to Post Graduate Studies");
   for (const g of GATES) assert.ok(campus.clear(inFrame(g, 0, -4), inFrame(g, 0, 4)), "the gates stand open");
   assert.ok(!campus.free(ARROWS.x, ARROWS.z));
+});
+
+test("the red steps between the shops and the bank have two landings with two benches each, and lead on to the road", () => {
+  const levels = [...new Set(RED_BENCHES.map((b) => height(b.x, b.z).toFixed(3)))];
+  assert.equal(levels.length, 2);
+  assert.equal(new Set(RED_STEPS.levels.map((y) => y.toFixed(3))).size, 8);
+  assert.ok(campus.clear({ x: RED.x - 1.5, z: RED.z - 0.8 }, { x: 186, z: RED.z - 0.8 }));
+  assert.ok(RED_STEPS.levels.at(-1)! - height(185, RED.z) < 0.35, "no drop at the upper end");
+  for (const b of RED_BENCHES) assert.ok(!campus.free(b.x, b.z));
 });

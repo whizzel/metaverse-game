@@ -18,6 +18,7 @@ import { Racing, D2Front } from "./racing.tsx";
 import { Architecture } from "./arch.tsx";
 import { Tower } from "./tower.tsx";
 import { Around } from "./around.tsx";
+import { RedSteps } from "./redsteps.tsx";
 import { Stage } from "./stage.tsx";
 import { South } from "./south.tsx";
 import { North } from "./north.tsx";
@@ -110,7 +111,7 @@ export function world(g: BufferGeometry) {
 function strips(wider: number, lift: number, color: (path: boolean) => string) {
   const pile = new Pile();
   // the road in front of Kashibai Navale, at the coloured steps, along Architecture and Pharmacy, at the stairs of Post Graduate Studies, at D2 and at the way to STES Racing passes under the steps, not over them
-  const on = (x: number, z: number) => [x, ((z > 78 && z < 95) || (x > 160 && x < 163 && Math.abs(z + 247) < 4) || (x > 204 && x < 212 && z > -254 && z < -210) || (x > 118 && x < 146 && z > -118 && z < -22) || (x > 150 && x < 163 && z > 40 && z < 58) ? land : height)(x, z) + lift, z];
+  const on = (x: number, z: number) => [x, ((z > 78 && z < 95) || (x > 160 && x < 163 && Math.abs(z + 247) < 4) || (x > 204 && x < 212 && z > -254 && z < -210) || (x > 118 && x < 146 && z > -118 && z < -22) || (x > 169 && x < 185 && z > -313 && z < -307) || (x > 150 && x < 163 && z > 40 && z < 58) ? land : height)(x, z) + lift, z];
   for (const r of ROADS) {
     const tint = new Color(color(!!r.path));
     const half = r.w / 2 + wider;
@@ -495,6 +496,7 @@ export function Campus({ onWalk }: { onWalk: (e: ThreeEvent<MouseEvent>) => void
       <Architecture skin={skin} />
       <Tower stones={stones} />
       <Around />
+      <RedSteps stones={stones} />
       <Wicket />
       <MainGate />
       <Boards stones={stones} skin={skin} />
