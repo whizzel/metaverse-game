@@ -1,7 +1,6 @@
 import { useMemo } from "react";
 import { BoxGeometry, type CanvasTexture, Color, ConeGeometry, CylinderGeometry, DoubleSide, PlaneGeometry, SphereGeometry } from "three";
-import { baseOf, BLOCK_H, BUILDINGS, COURTS, CRICKET, doorway, FORECOURT, height, land, POOL, POOL_WALL, RING, roofOf, SHED, SPRINGDALE_WALL, SUNSET, TEMPLE, TEMPLE_PARTS } from "../shared/campus.ts";
-import { Pile } from "./campus.tsx";
+import { baseOf, BLOCK_H, BUILDINGS, COURTS, CRICKET, doorway, FORECOURT, height, land, POOL, POOL_WALL, RING, roofOf, SHED, SPRINGDALE_WALL, TEMPLE, TEMPLE_PARTS } from "../shared/campus.ts";
 import { join, Many, type Part, type Place } from "./furniture.tsx";
 import { Bend } from "./bend.tsx";
 import { pierced, plate, shutter } from "./paint.ts";
@@ -107,25 +106,6 @@ function Temple() {
       {[-6, -2, 2, 6].map((s) => <Box key={s} at={[8.7 + s, 1.9, -0.1]} size={[0.07, 2, 0.07]} color="#3a3c3e" />)}
     </group>
   );
-}
-
-/** Three rails in black and yellow. */
-function Railing() {
-  const { x, z, r } = SUNSET;
-  const rail = useMemo(() => {
-    const pile = new Pile();
-    const [c, s] = [Math.cos(r), Math.sin(r)];
-    const at = (a: number, up: number, o: number) => { const [px, pz] = [x + c * a + s * o, z - s * a + c * o]; return [px, height(x + c * a, z - s * a) + up, pz]; };
-    const bar = (a0: number, a1: number, y0: number, y1: number, half: number, t: Color) => {
-      for (const o of [-half, half]) pile.quad(at(a0, y0, o), at(a1, y0, o), at(a1, y1, o), at(a0, y1, o), t);
-      pile.quad(at(a0, y1, half), at(a1, y1, half), at(a1, y1, -half), at(a0, y1, -half), t);
-    };
-    const [black, yellow] = [new Color("#1d1e20"), new Color("#e0a93a")];
-    for (let i = 0; i < 12; i++) for (const y of [0.35, 0.72, 1.1]) bar(-3.3 + i * 0.55, -2.75 + i * 0.55, y, y + 0.09, 0.045, i % 2 ? black : yellow);
-    for (let i = 0; i <= 3; i++) bar(-3.3 + i * 2.17, -3.2 + i * 2.17, -0.6, 1.25, 0.05, yellow);
-    return pile.done();
-  }, [x, z, r]);
-  return <mesh geometry={rail} castShadow><meshStandardMaterial vertexColors roughness={0.55} side={DoubleSide} /></mesh>;
 }
 
 const LINE = "#e9ece9";
@@ -283,7 +263,6 @@ export function North({ stones }: { stones: CanvasTexture }) {
       <Front />
       <mesh geometry={tar} receiveShadow><meshStandardMaterial vertexColors map={stones} roughness={0.95} polygonOffset polygonOffsetUnits={-6} /></mesh>
       <Temple />
-      <Railing />
       <Bend stones={stones} />
       {COURTS.map((c, k) => <Court key={c.x} {...c} k={k} />)}
       <Pool />

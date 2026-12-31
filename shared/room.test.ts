@@ -106,6 +106,15 @@ test("the gate next to Manju is the only way into SpringDale", () => {
   assert.ok(open.has("202,-317") && shut.has("217,-352") && shut.has("202,-392"), "the gate, the pool and the school");
 });
 
+test("the iron stairs go down to the parking, and a road from there up to the college", () => {
+  let y = height(113.7, -311);
+  for (let z = -311; z < -289; z += 0.1) { const n = height(113.7, z); assert.ok(n <= y + 0.01 && y - n < 0.3, `a jump at ${z}: ${y} ${n}`); y = n; }
+  assert.ok(height(113.7, -311) - y > 3.5);
+  for (const x of [112.6, 113.7, 114.8]) for (let z = -313; z < -293; z += 0.25) assert.ok(land(x, z) < height(x, z) - 0.03, `grass on the stairs at ${x}, ${z}`);
+  for (const [a, b] of [[{ x: 113, z: -315 }, { x: 108, z: -289 }], [{ x: 108, z: -289 }, { x: 125, z: -235 }]]) assert.ok(campus.route(a, b).length, "a way");
+  for (const [x, z] of [[126, -301], [121, -304], [119, -297]]) assert.ok(!campus.clear({ x: 121, z: -312 }, { x, z }), "the yard is locked");
+});
+
 test("two low round steps lead from the road to the coloured steps", () => {
   const up = [161, 163.3, 165].map((x) => height(x, PLAZA.z));
   assert.ok(Math.abs(up[1] - PLAZA.y - PLAZA.rise) < 1e-9 && Math.abs(up[2] - PLAZA.y - 2 * PLAZA.rise) < 1e-9);

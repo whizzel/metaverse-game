@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { BoxGeometry, type CanvasTexture, CircleGeometry, Color, CylinderGeometry, DoubleSide, SphereGeometry, TorusGeometry } from "three";
-import { along, BEND, BIKE_SHED, BUS, COMPOUND_GATE, COMPOUND_WALL, DENTAL_PARKING, FIELDS, GANPATI, GARDEN_WALL, height, KERBS, LOOKOUT_WALL, PALM_WALL, SHADE_BENCHES, SNACKS, SUNSET, TRANSFORMER, TUNNEL } from "../shared/campus.ts";
+import { along, BANK_WALL, BEND, BIKE_SHEDS, BUS, COMPOUND_GATE, COMPOUND_WALL, DENTAL_PARKING, EDGE_WALL, FIELDS, GANPATI, GARDEN_WALL, height, IRON, ironStep, KERBS, land, LODGE, LOOKOUT_WALL, PALM_WALL, RAILS, SHADE_BENCHES, SNACKS, SUNSET, SUNSET_WALL, TRANSFORMER, TUNNEL } from "../shared/campus.ts";
+import { Pile } from "./campus.tsx";
 import { seat } from "./avenue.tsx";
 import { join, Many, type Part, type Place } from "./furniture.tsx";
 import { Box, plant, pot } from "./north.tsx";
@@ -97,47 +98,111 @@ function Ganpati() {
   );
 }
 
-/** The floor of the sunset point, the wall with a fence, the way down to the parking and the transformer. */
+const [BLACK, YELLOW, PLATE, RUST] = ["#1d1e20", "#e0a93a", "#6d7072", "#8a6a3a"].map((c) => new Color(c));
+/** The stairs of iron: plates on two beams, posts, and three rails in black and yellow. */
+function iron3() {
+  const pile = new Pile();
+  /** a flat bar between two points */
+  const beam = (a: number[], b: number[], half: number, high: number, tint: Color) => {
+    const len = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1;
+    const [ox, oz] = [((b[2] - a[2]) / len) * half, (-(b[0] - a[0]) / len) * half];
+    const at = (p: number[], s: number, up: number) => [p[0] + ox * s, p[1] + up, p[2] + oz * s];
+    for (const s of [-1, 1]) pile.quad(at(a, s, 0), at(b, s, 0), at(b, s, high), at(a, s, high), tint);
+    for (const up of [0, high]) pile.quad(at(a, 1, up), at(b, 1, up), at(b, -1, up), at(a, -1, up), tint);
+  };
+  const box = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, tint: Color) => {
+    const m = (z0 + z1) / 2;
+    beam([x0, y0, m], [x1, y0, m], (z1 - z0) / 2, y1 - y0, tint);
+    for (const x of [x0, x1]) pile.quad([x, y0, z0], [x, y0, z1], [x, y1, z1], [x, y1, z0], tint);
+  };
+  const post = (x: number, z: number, y0: number, y1: number, half = 0.05, tint = YELLOW) => box(x - half, x + half, y0, y1, z - half, z + half, tint);
+  const one = IRON.steps * IRON.tread;
+  const [left, right] = [IRON.x - IRON.w / 2, IRON.x + IRON.w / 2];
+  const top = height(SUNSET.x, SUNSET.z - 0.5);
+  /** where the slope of the rails changes, and how high the floor is there */
+  const bends = [[SUNSET.z, top]];
+  for (let f = 0; f < IRON.flights; f++) {
+    const from = f * (one + IRON.landing);
+    const low = ironStep(from + one - 0.01);
+    for (let i = 0; i < IRON.steps; i++) {
+      const y = ironStep(from + (i + 0.5) * IRON.tread);
+      box(left, right, y - 0.05, y, SUNSET.z + from + i * IRON.tread, SUNSET.z + from + (i + 1) * IRON.tread + 0.03, PLATE);
+    }
+    bends.push([SUNSET.z + from + one, low]);
+    if (f === IRON.flights - 1) break;
+    const [z0, z1] = [SUNSET.z + from + one, SUNSET.z + from + one + IRON.landing];
+    box(left, right, low - 0.06, low, z0, z1, PLATE);
+    for (const z of [z0 + 0.2, z1 - 0.2]) for (const x of [left + 0.1, right - 0.1]) post(x, z, land(x, z) - 0.3, low - 0.05, 0.07, RUST);
+    bends.push([z1, low]);
+  }
+  for (const x of [left, right]) for (let i = 1; i < bends.length; i++) beam([x, bends[i - 1][1] - 0.28, bends[i - 1][0]], [x, bends[i][1] - 0.28, bends[i][0]], 0.04, 0.26, RUST);
+  const rails = (line: number[][]) => {
+    let n = 0;
+    for (let i = 1; i < line.length; i++) {
+      const [a, b] = [line[i - 1], line[i]];
+      const len = Math.hypot(b[0] - a[0], b[2] - a[2]);
+      const parts = Math.max(1, Math.round(len / 0.6));
+      const at = (t: number, up: number) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t + up, a[2] + (b[2] - a[2]) * t];
+      for (let k = 0; k < parts; k++, n++) for (const up of [0.35, 0.72, 1.08]) beam(at(k / parts, up), at((k + 1) / parts, up), 0.03, 0.1, n % 2 ? BLACK : YELLOW);
+      const posts = Math.max(1, Math.round(len / 2));
+      for (let k = i > 1 ? 1 : 0; k <= posts; k++) { const p = at(k / posts, 0); post(p[0], p[2], p[1] - 0.2, p[1] + 1.2); }
+    }
+  };
+  for (const l of RAILS) {
+    const x = l[3][0];
+    rails([...l.slice(0, 2).map(([px, pz]) => [px, top, pz]), ...bends.map(([z, y]) => [x, y, z])]);
+  }
+  return pile.done();
+}
+
+/** The floor of the sunset point, the stairs down to the parking with its two sheds, and the locked yard with the transformer. */
 function Lookout() {
+  const { yard } = LODGE;
   const m = useMemo(() => ({
     front: gravel([[91, -384.2], [96, -384], [95, -396], [89.5, -409], [84.2, -408], [87.2, -400], [89.6, -391]], "#847e77", 0.08, 4),
-    tar: gravel([[104.6, -317.6], [109.2, -313.4], [115.8, -309.4], [117, -309], [120, -309], [121.5, -313.8], [121.5, -317], [108, -320]], "#7d7974", 0.1, 4),
-    down: gravel([[116.6, -309.4], [120.1, -309.4], [119.8, -304], [118.8, -289], [115.6, -289], [116.4, -304]], "#8b8178", 0.08, 4),
-    lot: gravel(DENTAL_PARKING, "#8d6c58", 0.06, 4),
+    tar: gravel([[104.8, -317.4], [109.6, -313.3], [115.4, -312.4], [118.6, -310.2], [119, -307], [123, -307], [124, -314.5], [121.5, -317], [108, -320]], "#7d7974", 0.1, 4),
+    lot: gravel(DENTAL_PARKING, "#86705f", 0.06, 5),
+    stairs: iron3(),
     low: wall(LOOKOUT_WALL, 0.14, 0.85, 0.04, new Color("#cfc39a"), new Color("#8d867a")),
-    fence: bars(4.1, 1), cage: bars(TRANSFORMER.w, 1.9), side: bars(TRANSFORMER.d, 1.9).rotateY(Math.PI / 2),
+    bank: wall(BANK_WALL, 0.2, 1.15, 0.05, new Color("#7d7468"), new Color("#9a9284")),
+    edge: wall(EDGE_WALL, 0.14, 0.5, 0.03, new Color("#ddd8cb"), new Color("#c6c0b2")),
+    fence: bars(3.7, 1), north: bars(yard.w - 3.4, 1.3), side: bars(yard.d, 1.3).rotateY(Math.PI / 2), leaf: bars(1.6, 2.2),
     no: plate(320, 200, "#a01f3d", "#fff", [["NO", 74, 58], ["PARKING", 64, 140]]),
-  }), []);
-  const { x, z, r, w, d, rise } = SUNSET;
+  }), [yard]);
+  const { x, z, w, d, rise } = SUNSET;
   const top = height(x, z - 0.5);
-  const [a, b] = [LOOKOUT_WALL[0], LOOKOUT_WALL.at(-1)!];
-  const [wx, wz] = [(a.x + b.x) / 2, (a.z + b.z) / 2];
+  const [[ax, az], [bx, bz]] = SUNSET_WALL;
+  const [wx, wz] = [(ax + bx) / 2, (az + bz) / 2];
   const t = TRANSFORMER;
+  const y = height(LODGE.x, LODGE.z);
   return (
     <>
       {[m.tar, m.front].map((g) => <mesh key={g.uuid} geometry={g} receiveShadow><meshStandardMaterial vertexColors roughness={0.95} polygonOffset polygonOffsetUnits={-9} /></mesh>)}
-      <mesh geometry={m.down} receiveShadow><meshStandardMaterial vertexColors roughness={0.95} polygonOffset polygonOffsetUnits={-7} /></mesh>
       <mesh geometry={m.lot} receiveShadow><meshStandardMaterial vertexColors roughness={1} polygonOffset polygonOffsetUnits={-5} /></mesh>
-      <group position={[x, top, z]} rotation-y={r}>
-        <Box at={[0, -1, -d / 2 + 0.3]} size={[w, 1.98, d - 0.5]} color="#a89f8f" />
-        <Box at={[0, -1 - rise, -d / 2 + 0.07]} size={[w, 1.98, d + 0.05]} color="#968d7e" />
-      </group>
-      <mesh geometry={m.low} castShadow receiveShadow><meshStandardMaterial vertexColors roughness={0.95} side={DoubleSide} /></mesh>
-      <group position={[wx, height(wx, wz) + 0.9, wz]} rotation-y={r}>
+      <mesh geometry={m.stairs} castShadow receiveShadow><meshStandardMaterial vertexColors roughness={0.6} metalness={0.15} side={DoubleSide} /></mesh>
+      <Box at={[x, top - 2.5, z - d / 2 + 0.2]} size={[w, 4.98, d - 0.4]} color="#a89f8f" />
+      <Box at={[x, top - 2.5 - rise, z - d / 2]} size={[w, 4.98, d]} color="#968d7e" />
+      {[m.low, m.bank, m.edge].map((g) => <mesh key={g.uuid} geometry={g} castShadow receiveShadow><meshStandardMaterial vertexColors roughness={0.95} side={DoubleSide} /></mesh>)}
+      <group position={[wx, height(wx, wz) + 0.9, wz]} rotation-y={Math.atan2(az - bz, bx - ax)}>
         <mesh geometry={m.fence} castShadow>{iron}</mesh>
         <mesh position={[0.3, 0.75, -0.09]} rotation-y={Math.PI}><planeGeometry args={[1, 0.6]} /><meshStandardMaterial map={m.no} roughness={0.6} /></mesh>
-        <mesh position={[-1.1, 0.6, -0.09]} rotation-y={Math.PI}><planeGeometry args={[1.5, 0.95]} /><meshStandardMaterial color="#cfd8e2" roughness={0.5} /></mesh>
+        <mesh position={[-1.1, 0.6, -0.09]} rotation-y={Math.PI}><planeGeometry args={[1.4, 0.95]} /><meshStandardMaterial color="#cfd8e2" roughness={0.5} /></mesh>
       </group>
-      <group position={[t.x, height(t.x, t.z), t.z]}>
-        {[-1, 1].map((s) => <mesh key={s} geometry={m.cage} position={[0, 0, (s * t.d) / 2]} castShadow>{iron}</mesh>)}
-        {[-1, 1].map((s) => <mesh key={s} geometry={m.side} position={[(s * t.w) / 2, 0, 0]} castShadow>{iron}</mesh>)}
+      {/* the fence on the wall of the yard, and its gate with a chain */}
+      <group position={[yard.x, y, LODGE.z]}>
+        <mesh geometry={m.north} position={[1.7, 1.05, -yard.d / 2]} castShadow>{iron}</mesh>
+        <mesh geometry={m.side} position={[-yard.w / 2, 1.05, 0]} castShadow>{iron}</mesh>
+        {[-1, 1].map((s) => <mesh key={s} geometry={m.leaf} position={[-yard.w / 2 + 1.75 + s * 0.82, 0.12, -yard.d / 2 - 0.2]} castShadow>{iron}</mesh>)}
+        <Box at={[-yard.w / 2 + 1.75, 1.2, -yard.d / 2 - 0.25]} size={[0.16, 0.2, 0.08]} color="#b08a3a" />
+      </group>
+      <group position={[t.x, y, t.z]}>
         <Box at={[0, 0.5, 0]} size={[1.7, 1.1, 1.3]} color="#c9c3b2" />
         <Box at={[0, 1.65, 0]} size={[1.2, 1.2, 0.8]} color="#6f7f78" />
         {[-0.72, 0.72].map((s) => <Box key={s} at={[s, 1.6, 0]} size={[0.2, 1, 0.9]} color="#7d8c85" />)}
         <mesh position={[0, 2.55, 0]} rotation-z={Math.PI / 2} castShadow><cylinderGeometry args={[0.2, 0.2, 1.3, 14]} /><meshStandardMaterial color="#6f7f78" roughness={0.6} /></mesh>
       </group>
       {/* street lamp with two arms */}
-      <group position={[116.6, height(116.6, -309.8), -309.8]} rotation-y={0.5}>
+      <group position={[118.9, height(118.9, -310.4), -310.4]} rotation-y={0.2}>
         <mesh position-y={3.6} castShadow><cylinderGeometry args={[0.05, 0.1, 7.2, 8]} /><meshStandardMaterial color="#a9adae" roughness={0.5} metalness={0.4} /></mesh>
         {[-1, 1].map((s) => (
           <group key={s} position={[s * 0.7, 7.4, 0]} rotation-z={s * 0.35}>
@@ -146,11 +211,17 @@ function Lookout() {
           </group>
         ))}
       </group>
-      {/* the shed at the bikes */}
-      <group position={[BIKE_SHED.x, height(BIKE_SHED.x, BIKE_SHED.z), BIKE_SHED.z]}>
-        <Box at={[0, 1, 0]} size={[BIKE_SHED.w, 3.2, BIKE_SHED.d]} color="#b9ab97" />
-        <Box at={[0, 2.7, 0]} size={[BIKE_SHED.w + 0.6, 0.12, BIKE_SHED.d + 0.6]} color="#8c6f5e" />
-      </group>
+      {/* sheds with a red sheet roof inside a low rim */}
+      {BIKE_SHEDS.map((b) => (
+        <group key={b.x} position={[b.x, height(b.x, b.z), b.z]}>
+          <Box at={[0, 1, 0]} size={[b.w, 3, b.d]} color="#b4aa98" />
+          <Box at={[0, 2.54, 0]} size={[b.w - 0.3, 0.1, b.d - 0.3]} color="#7f4634" />
+          {Array.from({ length: 9 }, (_, i) => <Box key={i} at={[((i - 4) * (b.w - 0.5)) / 9, 2.6, 0]} size={[0.07, 0.05, b.d - 0.3]} color="#8f5540" />)}
+          {[-1, 1].map((s) => <Box key={s} at={[(s * (b.w - 0.15)) / 2, 2.6, 0]} size={[0.18, 0.36, b.d]} color="#6d6a55" />)}
+          {[-1, 1].map((s) => <Box key={`z${s}`} at={[0, 2.6, (s * (b.d - 0.15)) / 2]} size={[b.w, 0.36, 0.18]} color="#6d6a55" />)}
+          <Box at={[0.4, 1, b.d / 2 + 0.02]} size={[1, 2, 0.05]} color="#4b5257" />
+        </group>
+      ))}
     </>
   );
 }

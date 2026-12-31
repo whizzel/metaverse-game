@@ -156,7 +156,7 @@ const roofed = (lo: number[][], y: number, up: number, inset: number, tint: stri
 
 /** Nobody has told us what this low building is, so it has no name. */
 export function Lodge() {
-  const { x, z, w, d, strip, yard } = LODGE;
+  const { x, z, w, d, strip, yard, annex } = LODGE;
   const y = height(x, z);
   const roof = useMemo(() => roofed([[x - w / 2 - 0.5, z - d / 2 - 0.5], [x + w / 2 + 0.5, z - d / 2 - 0.5], [x + w / 2 + 0.5, z + d / 2 + 0.5], [x - w / 2 - 0.5, z + d / 2 + 0.5]], y + 3.2, 1.9, 0.36, "#7b5a50"), [x, z, w, d, y]);
   const bars = useMemo(() => grid(1.5, 1.2, 4, 2), []);
@@ -180,9 +180,14 @@ export function Lodge() {
         {[-2.2, 2.2].flatMap((k) => [window(`s${k}`, [k, 1.8, d / 2 + 0.03], 0), window(`n${k}`, [k, 1.8, -d / 2 - 0.03], Math.PI)])}
         <mesh position={[-w / 2 - strip - 0.02, 1.15, 1]} rotation-y={-Math.PI / 2}><planeGeometry args={[1.2, 2.2]} /><meshStandardMaterial color="#5b3a28" roughness={0.8} /></mesh>
       </group>
+      <group position={[annex.x, y, annex.z]}>
+        <mesh position-y={1.1} castShadow receiveShadow><boxGeometry args={[annex.w, 3.4, annex.d]} />{white}</mesh>
+        <mesh position-y={2.86} castShadow><boxGeometry args={[annex.w + 0.4, 0.16, annex.d + 0.4]} /><meshStandardMaterial color="#c2b8a3" roughness={0.95} /></mesh>
+        {[-3.6, 0, 3.6].map((k) => window(`a${k}`, [k, 1.6, annex.d / 2 + 0.03], 0))}
+      </group>
       <group position={[yard.x, y, z]}>
         <mesh position-y={0.06} receiveShadow><boxGeometry args={[yard.w, 0.08, yard.d]} /><meshStandardMaterial color="#a08f7e" roughness={0.95} /></mesh>
-        {([[0, -yard.d / 2, yard.w, 0.25], [-yard.w / 2, -1, 0.25, yard.d - 2], [1, yard.d / 2, yard.w - 2, 0.25]] as const).map(([px, pz, a, b], i) => (
+        {([[0, -yard.d / 2, yard.w, 0.25], [-yard.w / 2, 0, 0.25, yard.d], [0, yard.d / 2, yard.w, 0.25]] as const).map(([px, pz, a, b], i) => (
           <group key={i} position={[px, 0, pz]}>
             <mesh position-y={0.4} castShadow receiveShadow><boxGeometry args={[a, 1.2, b]} />{white}</mesh>
             <mesh position-y={1.03}><boxGeometry args={[a + 0.1, 0.08, b + 0.1]} /><meshStandardMaterial color="#a59a89" roughness={0.95} /></mesh>
