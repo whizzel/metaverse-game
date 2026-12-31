@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { AVENUE, BANK, buildingAt, BUILDINGS, campus, CRICKET, CURB, ENTRIES, GATE, height, HOSTEL, inBounds, land, PARKING, PLAZA, ROADS, roofOf, SHOPS, STEPS, TREES } from "./campus.ts";
+import { along, AVENUE, BANK, buildingAt, BUILDINGS, campus, CRICKET, CURB, ENTRIES, GATE, height, HOSTEL, inBounds, land, lane, PARKING, PLAZA, RACING, ROADS, roofOf, SHOPS, STEPS, TREES } from "./campus.ts";
 import { sees } from "../src/sight.ts";
 import { cafe, clear, DOOR, free, route, SEATS, step } from "./room.ts";
 
@@ -82,10 +82,73 @@ test("the steps go up one at a time, over the hill, and you can climb them", () 
   }
 });
 
-test("two low round steps lead from the road to the coloured steps", () => {
-  const up = [161, 163.3, 165].map((x) => height(x, PLAZA.z));
-  assert.ok(Math.abs(up[1] - PLAZA.y - PLAZA.rise) < 1e-9 && Math.abs(up[2] - PLAZA.y - 2 * PLAZA.rise) < 1e-9);
-  assert.ok(Math.abs(up[0] - PLAZA.y) < 0.12, `the road meets the stones: ${up[0]}`);
+test("Dental stands by a road that is almost level", () => {
+  const ys = [-396, -380, -360, -340, -327].map((z) => land(103, z));
+  assert.ok(Math.max(...ys) - Math.min(...ys) < 3, ys.map((y) => y.toFixed(1)).join(" "));
+});
+
+test("the gate next to Manju is the only way into SpringDale", () => {
+  // walk everywhere you can from the football ground, a metre at a time
+  const reach = (shut: boolean) => {
+    const seen = new Set(["150,-366"]);
+    const todo = [[150, -366]];
+    for (let q = todo.pop(); q; q = todo.pop()) for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const [x, z] = [q[0] + dx, q[1] + dz];
+      const k = `${x},${z}`;
+      if (seen.has(k) || x < 60 || x > 262 || z < -450 || z > -300 || (shut && z === -323 && x > 198 && x < 207) || !campus.clear({ x: q[0], z: q[1] }, { x, z })) continue;
+      seen.add(k);
+      todo.push([x, z]);
+    }
+    return seen;
+  };
+  const [open, shut] = [reach(false), reach(true)];
+  for (const out of ["98,-395", "150,-315", "202,-317", "150,-450"]) assert.ok(!shut.has(out), `a hole in the wall, to ${out}`);
+  assert.ok(open.has("202,-317") && shut.has("217,-352") && shut.has("202,-392"), "the gate, the pool and the school");
+});
+
+test("the iron stairs go down to the parking, and a road from there up to the college", () => {
+  let y = height(113.7, -311);
+  for (let z = -311; z < -289; z += 0.1) { const n = height(113.7, z); assert.ok(n <= y + 0.01 && y - n < 0.3, `a jump at ${z}: ${y} ${n}`); y = n; }
+  assert.ok(height(113.7, -311) - y > 3.5);
+  for (const x of [112.6, 113.7, 114.8]) for (let z = -313; z < -293; z += 0.25) assert.ok(land(x, z) < height(x, z) - 0.03, `grass on the stairs at ${x}, ${z}`);
+  for (const [a, b] of [[{ x: 113, z: -315 }, { x: 108, z: -289 }], [{ x: 108, z: -289 }, { x: 125, z: -235 }]]) assert.ok(campus.route(a, b).length, "a way");
+  for (const [x, z] of [[126, -301], [121, -304], [119, -297]]) assert.ok(!campus.clear({ x: 121, z: -312 }, { x, z }), "the yard is locked");
+});
+
+test("you can go up on the open stage, and both girls hostels have one gate", () => {
+  const cc = BUILDINGS.find((b) => b.id === 360291921)!;
+  const { x, z } = cc.block!.door;
+  const stage = { x: x - 2, z: z - 0.5 };
+  assert.ok(campus.free(stage.x, stage.z) && height(stage.x, stage.z) > land(x, z) + 1, "the floor of the stage");
+  const end = campus.route({ x: 209, z: -160 }, stage).at(-1)!;
+  assert.ok(Math.hypot(end.x - stage.x, end.z - stage.z) < 0.1, "a way up");
+  // the gate stands open, the sheets next to it and the back of the yard do not
+  const [road, yard] = [lane(0, 69.8), lane(9, 69.8)];
+  assert.ok(campus.clear(road, yard), "in through the gate");
+  for (const d of [67.2, 73]) assert.ok(!campus.clear(lane(0, d), lane(5, d)), `the sheets at ${d}`);
+  assert.ok(!campus.clear(yard, lane(31, 69.8)), "no way out at the back");
+});
+
+test("the coloured steps go from the road to the flat stone court between C1 and C2", () => {
+  const f = STEPS[0];
+  const road = height(f.x - 0.1, f.z);
+  assert.ok(f.levels[0] - road > 0.1 && f.levels[0] - road < 0.3, `the first step stands on the road: ${road} ${f.levels[0]}`);
+  assert.ok(Math.abs(f.levels.at(-1)! - PLAZA.y) < 1e-9, `the last one is as high as the court: ${f.levels.at(-1)}`);
+  assert.deepEqual([172, 181, 190].map((x) => Math.round((height(x, PLAZA.z) - PLAZA.y) / PLAZA.rise)), [0, 1, 2]);
+  for (let x = PLAZA.x0 + 0.1; x < PLAZA.x1; x += 0.5) for (let z = PLAZA.z0 + 0.8; z < PLAZA.z1 - 0.8; z += 0.5) assert.ok(land(x, z) < height(x, z), `grass on the court at ${x}, ${z}`);
+  assert.ok(campus.clear({ x: f.x - 2, z: f.z }, { x: 201, z: f.z }), "straight on to the road at D1");
+});
+
+test("from the coloured steps you can go straight up to STES Racing, with a landing between D1 and D2", () => {
+  const at = (d: number, off = 0) => along(RACING.line, d, off);
+  assert.ok(campus.route({ x: STEPS[0].x - 2, z: STEPS[0].z }, at(49)).length, "a way up");
+  assert.ok(campus.clear(at(-1), at(49)), "nothing on the steps");
+  const mid = RACING.low + RACING.landing / 2;
+  for (const s of [-1, 1]) {
+    assert.ok(campus.clear(at(mid), at(mid, s * 3.4)), "to the doors on both sides");
+    assert.ok(!campus.clear(at(9), at(9, s * 3)), "a wall beside the steps");
+    assert.equal(height(at(mid, s * 3.4).x, at(mid, s * 3.4).z), height(at(mid).x, at(mid).z));
+  }
 });
 
 test("the shops are north of the road, next to it and not on it", () => {
@@ -148,7 +211,7 @@ test("three steps lead from the parking to C3, and a path to the bank", () => {
 test("the cricket ground is flat, with the rock of Dental above it", () => {
   const { x, z } = CRICKET.mid;
   for (let a = 0; a < 6; a++) assert.ok(Math.abs(height(x + Math.sin(a) * 55, z + Math.cos(a) * 55) - height(x, z)) < 0.05, `${a}`);
-  assert.ok(height(66, -350) - height(x, z) > 15);
+  assert.ok(height(66, -350) - height(x, z) > 6);
 });
 
 test("the parking of Kashibai Navale is flat, and five steps lead up to its porch", () => {

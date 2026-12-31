@@ -1,22 +1,22 @@
 import { useMemo } from "react";
 import { BoxGeometry, type CanvasTexture, Color, ConeGeometry, CylinderGeometry, DoubleSide, PlaneGeometry, SphereGeometry } from "three";
-import { baseOf, BLOCK_H, BUILDINGS, COURTS, CRICKET, doorway, FORECOURT, height, POOL, POOL_WALL, RING, roofOf, SHED, SPRINGDALE_WALL, SUNSET, TEMPLE, TEMPLE_PARTS } from "../shared/campus.ts";
-import { Pile } from "./campus.tsx";
+import { baseOf, BLOCK_H, BUILDINGS, COURTS, CRICKET, doorway, FORECOURT, height, land, POOL, POOL_WALL, RING, roofOf, SHED, SPRINGDALE_WALL, TEMPLE, TEMPLE_PARTS } from "../shared/campus.ts";
 import { join, Many, type Part, type Place } from "./furniture.tsx";
-import { pierced, plate } from "./paint.ts";
+import { Bend } from "./bend.tsx";
+import { pierced, plate, shutter } from "./paint.ts";
 import { gravel, wall } from "./parking.tsx";
 import { Hedge } from "./plants.tsx";
 
 /** Everything around Dental: its front, the temple, the sunset point, the grounds, the courts, the pool and the pink building. */
 
-const Box = ({ at, size, color, rough = 0.9, r = 0 }: { at: [number, number, number]; size: [number, number, number]; color: string; rough?: number; r?: number }) => (
+export const Box = ({ at, size, color, rough = 0.9, r = 0 }: { at: [number, number, number]; size: [number, number, number]; color: string; rough?: number; r?: number }) => (
   <mesh position={at} rotation-x={r} castShadow receiveShadow><boxGeometry args={size} /><meshStandardMaterial color={color} roughness={rough} /></mesh>
 );
 
 const dental = BUILDINGS.find((b) => b.block?.style === "framed")!;
 /** What the front of Dental has besides its windows: walls of pierced blocks, the post office. x is to the left coming out of the door. */
 function Front() {
-  const [holes, post, slip] = useMemo(() => [pierced(), plate(768, 160, "#8c1f1b", "#f7e9c8", [["POST OFFICE", 92, 84]]), plate(512, 160, "#c8301f", "#fff", [["INDIA POST", 84, 84]])], []);
+  const [holes, roller, post, slip] = useMemo(() => [pierced(), shutter(), plate(768, 160, "#8c1f1b", "#f7e9c8", [["POST OFFICE", 92, 84]]), plate(512, 160, "#c8301f", "#fff", [["INDIA POST", 84, 84]])], []);
   const screen = useMemo(() => {
     const g = new PlaneGeometry(1, 1);
     return (w: number, h: number) => { const q = g.clone().scale(w, h, 1); const uv = q.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * w * 1.1, uv.getY(i) * h * 1.1); return q; };
@@ -24,6 +24,8 @@ function Front() {
   const { door } = dental.block!;
   const top = dental.floors * BLOCK_H;
   const bays = [{ x: 31, w: 6.6 }];
+  const { r } = doorway(dental);
+  const curb = land(door.x + Math.cos(r) * 20.3 + Math.sin(r) * 1.8, door.z - Math.sin(r) * 20.3 + Math.cos(r) * 1.8) - baseOf(dental); // the ground in front of the post office
   return (
     <group position={[door.x, baseOf(dental), door.z]} rotation-y={doorway(dental).r}>
       {bays.map(({ x, w }) => (
@@ -42,7 +44,9 @@ function Front() {
         <mesh position={[0, 1.4, 0.06]}><planeGeometry args={[5.6, 2.8]} /><meshStandardMaterial color="#4b4a48" roughness={0.6} /></mesh>
         <mesh position={[1.1, 1.2, 0.09]}><planeGeometry args={[1.7, 2.4]} /><meshStandardMaterial color="#1f1b18" roughness={0.9} /></mesh>
         <Box at={[0, 3.05, 0.9]} size={[6.4, 0.16, 1.9]} color="#6b4a33" />
-        <Box at={[0, 0.02, 0.8]} size={[5.6, 0.24, 1.4]} color="#b9b3a4" />
+        <mesh position={[-1.45, 1.55, 0.1]}><planeGeometry args={[2.6, 2.5]} /><meshStandardMaterial map={roller} color="#a9acae" roughness={0.5} metalness={0.2} /></mesh>
+        <Box at={[0.05, 1.4, 0.2]} size={[0.22, 2.8, 0.3]} color="#ecdc9a" />
+        {[0, 1, 2].map((i) => <Box key={i} at={[-1.45, curb - 0.05 + i * 0.07, (1.7 - i * 0.4) / 2]} size={[3.2 - i * 0.14, 0.4 + i * 0.14, 1.7 - i * 0.4]} color="#dcca86" />)}
         <mesh position={[0, 3.62, 0.5]} castShadow><boxGeometry args={[3.4, 0.76, 0.08]} /><meshStandardMaterial attach="material-0" color="#8c1f1b" /><meshStandardMaterial attach="material-1" color="#8c1f1b" /><meshStandardMaterial attach="material-2" color="#8c1f1b" /><meshStandardMaterial attach="material-3" color="#8c1f1b" /><meshStandardMaterial attach="material-4" map={post} roughness={0.6} /><meshStandardMaterial attach="material-5" color="#8c1f1b" /></mesh>
         <mesh position={[-1.4, 2.6, 0.12]}><planeGeometry args={[1.7, 0.5]} /><meshStandardMaterial map={slip} roughness={0.6} /></mesh>
       </group>
@@ -50,10 +54,8 @@ function Front() {
   );
 }
 
-const pot = join([[new CylinderGeometry(0.21, 0.14, 0.32, 12), 0, 0.16, 0]]);
-const plant = join(Array.from({ length: 10 }, (_, i): Part => [new SphereGeometry(0.16, 5, 4), Math.sin(i * 2.4) * 0.2, 0.46 + (i % 4) * 0.12, Math.cos(i * 2.4) * 0.2]));
-const bars = (w: number, h: number) => join([...Array.from({ length: Math.round(w / 0.16) + 1 }, (_, i): Part => [new BoxGeometry(0.03, h, 0.03), i * 0.16 - w / 2, h / 2, 0]), [new BoxGeometry(w, 0.05, 0.05), 0, h - 0.15, 0], [new BoxGeometry(w, 0.05, 0.05), 0, 0.2, 0]]);
-const gate = bars(4.6, 2.2);
+export const pot = join([[new CylinderGeometry(0.21, 0.14, 0.32, 12), 0, 0.16, 0]]);
+export const plant = join(Array.from({ length: 10 }, (_, i): Part => [new SphereGeometry(0.16, 5, 4), Math.sin(i * 2.4) * 0.2, 0.46 + (i % 4) * 0.12, Math.cos(i * 2.4) * 0.2]));
 const mesh = join(Array.from({ length: 63 }, (_, i): Part[] => [1, -1].map((s): Part => [new BoxGeometry(0.02, 1.8, 0.02), (i / 62 - 0.5) * 12, 1.9, 0, 0, 0, s * 0.7])).flat());
 /** Hanuman temple: a maroon room on a plinth, lit inside, with a white stepped roof and a flag. */
 function Temple() {
@@ -95,34 +97,15 @@ function Temple() {
           <mesh geometry={plant} castShadow><meshStandardMaterial color="#4c7a35" roughness={0.9} flatShading /></mesh>
         </group>
       ))}
-      {/* the notice pillar, the gate of the ground, the wall with a fence */}
+      {/* the notice pillar, the wall with a fence */}
       <Box at={[-5.9, 0.9, 0.2]} size={[pw, 3, 0.6]} color="#e8e4da" />
       <Box at={[-5.9, 1.1, 0.51]} size={[1.1, 1.7, 0.04]} color="#22262a" rough={0.5} />
-      <mesh geometry={gate} position={[-9.4, 0, 0.2]} castShadow><meshStandardMaterial color="#1c1d1f" roughness={0.6} /></mesh>
+      <Box at={[-4.6, 0.75, 0.2]} size={[1, 1.5, 0.3]} color="#e8e4da" />
       <Box at={[8.7, 0.1, -0.1]} size={[12.4, 1.9, 0.3]} color="#a59d8f" />
       <mesh geometry={mesh} position={[8.7, 0, -0.1]}><meshStandardMaterial color="#55585a" roughness={0.6} /></mesh>
       {[-6, -2, 2, 6].map((s) => <Box key={s} at={[8.7 + s, 1.9, -0.1]} size={[0.07, 2, 0.07]} color="#3a3c3e" />)}
     </group>
   );
-}
-
-/** Three rails in black and yellow. */
-function Railing() {
-  const { x, z, r } = SUNSET;
-  const rail = useMemo(() => {
-    const pile = new Pile();
-    const [c, s] = [Math.cos(r), Math.sin(r)];
-    const at = (a: number, up: number, o: number) => { const [px, pz] = [x + c * a + s * o, z - s * a + c * o]; return [px, height(x + c * a, z - s * a) + up, pz]; };
-    const bar = (a0: number, a1: number, y0: number, y1: number, half: number, t: Color) => {
-      for (const o of [-half, half]) pile.quad(at(a0, y0, o), at(a1, y0, o), at(a1, y1, o), at(a0, y1, o), t);
-      pile.quad(at(a0, y1, half), at(a1, y1, half), at(a1, y1, -half), at(a0, y1, -half), t);
-    };
-    const [black, yellow] = [new Color("#1d1e20"), new Color("#e0a93a")];
-    for (let i = 0; i < 20; i++) for (const y of [0.35, 0.72, 1.1]) bar(-5.5 + i * 0.55, -4.95 + i * 0.55, y, y + 0.09, 0.045, i % 2 ? black : yellow);
-    for (let i = 0; i <= 5; i++) bar(-5.5 + i * 2.18, -5.4 + i * 2.18, -0.6, 1.25, 0.05, yellow);
-    return pile.done();
-  }, [x, z, r]);
-  return <mesh geometry={rail} castShadow><meshStandardMaterial vertexColors roughness={0.55} side={DoubleSide} /></mesh>;
 }
 
 const LINE = "#e9ece9";
@@ -280,7 +263,7 @@ export function North({ stones }: { stones: CanvasTexture }) {
       <Front />
       <mesh geometry={tar} receiveShadow><meshStandardMaterial vertexColors map={stones} roughness={0.95} polygonOffset polygonOffsetUnits={-6} /></mesh>
       <Temple />
-      <Railing />
+      <Bend stones={stones} />
       {COURTS.map((c, k) => <Court key={c.x} {...c} k={k} />)}
       <Pool />
       <NorthCluster />

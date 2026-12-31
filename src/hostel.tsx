@@ -10,7 +10,8 @@ import { flagstones, plate } from "./paint.ts";
 const { w, d, wing, way, floors } = HOSTEL;
 const TOP = floors * BLOCK_H;
 const DEEP = 1.7; // of a corridor
-const box = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number): Part => [new BoxGeometry(x1 - x0, y1 - y0, z1 - z0), (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2];
+/** A box between two corners. */
+export const box = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number): Part => [new BoxGeometry(x1 - x0, y1 - y0, z1 - z0), (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2];
 const FLOORS = Array.from({ length: floors }, (_, f) => f);
 const [in0, in1] = [way.x - way.w / 2, way.x + way.w / 2];
 

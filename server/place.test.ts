@@ -107,6 +107,7 @@ test("a dropped guest comes back to the same place, but only with their own key 
   const again = enter("A", key);
   assert.ok(Math.abs(again.me().x) < 0.1);
   const second = (again.got[0] as Extract<FromServer, { t: "welcome" }>).key;
+  assert.ok(Math.abs(enter("A", second).me().x) < 0.1, "also before the old connection is gone");
   cafe.leave(again.id);
   wait(61_000);
   assert.ok(enter("A", second).me().x < DOOR.x + 3);

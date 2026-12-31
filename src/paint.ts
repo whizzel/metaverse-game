@@ -415,24 +415,20 @@ export const boards = (code: string, depts: string[]) =>
       c.fillText(dept.toUpperCase(), x, 130, 820);
     });
   });
-/** Signage band directly below the arched fascia of the Cultural Center. */
+/** The wide white band over the open stage, 18.4 by 3 metres, with red letters. */
 export const stageSign = () =>
-  board(1840, 180, "#b1b6bb", (c) => {
-    const roll = dice(211);
-    for (let i = 0; i < 12; i++) {
-      c.fillStyle = `rgb(70 76 82 / ${0.08 + roll() * 0.08})`;
-      c.fillRect(i * 154, 0, 2, 180);
-    }
-    c.fillStyle = "#9d2624";
-    c.font = `800 32px ${TEXT}`;
-    c.fillText("SINHGAD TECHNICAL EDUCATION SOCIETY'S", 920, 48);
-    c.fillStyle = "#b82022";
-    c.font = `900 84px ${TEXT}`;
-    c.fillText("SINHGAD CULTURAL CENTER", 920, 118);
+  board(1840, 300, "#f1f1ee", (c) => {
+    c.fillStyle = "rgb(120 124 128 / .35)";
+    for (let x = 230; x < 1840; x += 230) c.fillRect(x, 0, 2, 300);
+    c.fillStyle = "#c63a28";
+    c.font = `800 37px ${TEXT}`;
+    c.fillText("SINHGAD TECHNICAL EDUCATION SOCIETY'S", 920, 128);
+    c.font = `900 98px ${TEXT}`;
+    c.fillText("SINHGAD CULTURAL CENTER", 920, 218, 1480);
   });
 /** Arched aluminum fascia cladding with crisp vertical panel joints. */
 export const stageFascia = () =>
-  board(1960, 200, "#bfc4c9", (c) => {
+  board(1960, 200, "#eceeee", (c) => {
     const roll = dice(223);
     const g = c.createLinearGradient(0, 0, 0, 200);
     g.addColorStop(0, "rgb(255 255 255 / .12)");
@@ -445,42 +441,6 @@ export const stageFascia = () =>
       c.fillStyle = "rgb(52 56 62 / .28)";
       c.fillRect(x, 0, 2, 200);
     }
-  });
-/** The recessed folding shutter grid of the Cultural Center: 10 columns by 5 rows with scattered posters. */
-export const stageDoor = () =>
-  board(1440, 482, "#aeb4b9", (c) => {
-    const roll = dice(227);
-    const rows = [0, 102, 204, 306, 406, 482];
-    for (let r = 0; r < 5; r++) for (let col = 0; col < 10; col++) {
-      const [x, y, w, h] = [col * 144, rows[r], 144, rows[r + 1] - rows[r]];
-      const shade = 178 + Math.round((roll() - 0.5) * 14) - r * 3;
-      c.fillStyle = `rgb(${shade - 2} ${shade} ${shade + 4})`;
-      c.fillRect(x, y, w, h);
-    }
-    const grime = c.createLinearGradient(0, 320, 0, 482);
-    grime.addColorStop(0, "rgb(55 52 46 / 0)");
-    grime.addColorStop(1, "rgb(55 52 46 / .2)");
-    c.fillStyle = grime;
-    c.fillRect(0, 320, 1440, 162);
-    // faint notice sheets along the lower rows (abstract blocks only, no photos or personal details)
-    const papers = ["#ece9e1", "#e5dfd0", "#dfe5eb", "#f0e8da", "#d8ded6", "#ead8d2"];
-    for (let i = 0; i < 24; i++) {
-      const px = 28 + roll() * 1350;
-      const py = 270 + roll() * 172;
-      const pw = 16 + roll() * 28;
-      const ph = pw * (1.15 + roll() * 0.4);
-      c.fillStyle = papers[i % papers.length];
-      c.fillRect(px, py, pw, ph);
-      c.fillStyle = "rgb(60 66 78 / .3)";
-      c.fillRect(px + 3, py + 4, pw - 6, 4);
-      for (let ly = py + 11; ly < py + ph - 5; ly += 5) c.fillRect(px + 3, ly, (pw - 6) * (0.55 + roll() * 0.4), 2);
-    }
-    c.fillStyle = "#2b2f34";
-    for (let col = 0; col <= 10; col++) c.fillRect(col * 144 - (col === 5 ? 4 : 2), 0, col === 5 ? 8 : 4, 482);
-    for (const y of rows) c.fillRect(0, y - 2, 1440, 4);
-    c.strokeStyle = "#1f2327";
-    c.lineWidth = 10;
-    c.strokeRect(5, 5, 1430, 472);
   });
 /** Large weathered sandstone/concrete paving slabs for the Cultural Center amphitheatre plaza. */
 export const plazaSlabs = () => {
@@ -623,4 +583,31 @@ export const flagstones = (w: number, d: number) => {
     line("#7d9ba0", 2.3, 2.4, w - 4.6, d - 4.8);
     line("#a0574c", 2.3, d / 2 - 2, w - 4.6, 4);
   });
+};
+
+/** Dirty sheets of plastic in steel frames: the wall of the canteen. One picture is three sheets wide. */
+export const sheets = () => {
+  const roll = dice(311);
+  const t = sheet(512, 512, (c) => {
+    c.fillStyle = "#a99f8c";
+    c.fillRect(0, 0, 512, 512);
+    for (let i = 0; i < 90; i++) {
+      const [x, y, w] = [roll() * 512, roll() * 512, 20 + roll() * 70];
+      const g = c.createRadialGradient(x, y, 0, x, y, w);
+      g.addColorStop(0, `rgb(${roll() < 0.5 ? "92 80 62" : "206 198 180"} / .16)`);
+      g.addColorStop(1, "rgb(120 110 90 / 0)");
+      c.fillStyle = g;
+      c.fillRect(x - w, y - w, w * 2, w * 2);
+    }
+    const low = c.createLinearGradient(0, 300, 0, 512);
+    low.addColorStop(0, "rgb(70 56 40 / 0)");
+    low.addColorStop(1, "rgb(70 56 40 / .4)");
+    c.fillStyle = low;
+    c.fillRect(0, 300, 512, 212);
+    c.fillStyle = "#77736b";
+    for (const x of [0, 171, 341]) c.fillRect(x, 0, 7, 512);
+    for (const y of [0, 150, 300, 440]) c.fillRect(0, y, 512, 6);
+  });
+  t.wrapS = RepeatWrapping;
+  return t;
 };

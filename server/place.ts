@@ -28,7 +28,8 @@ export class Place {
     }
     const now = this.now();
     for (const [k, v] of this.kept) if (v.until < now) this.kept.delete(k);
-    const back = m.key ? this.kept.get(m.key) : undefined;
+    // you can be back before the old connection is gone
+    const back = m.key ? this.kept.get(m.key) ?? [...this.guests.values()].find((g) => g.key === m.key && g.me.seat < 0)?.me : undefined;
     if (m.key) this.kept.delete(m.key);
     const { x, z, r } = back ?? this.near(this.plan.landmarks[m.spot ?? -1] ?? this.plan.start);
     const me: Person = { id: randomUUID().slice(0, 8), name: m.name, shirt: m.shirt, look: m.look, x, z, r, seat: -1 };
