@@ -129,10 +129,14 @@ test("you can go up on the open stage, and both girls hostels have one gate", ()
   assert.ok(!campus.clear(yard, lane(31, 69.8)), "no way out at the back");
 });
 
-test("two low round steps lead from the road to the coloured steps", () => {
-  const up = [161, 163.3, 165].map((x) => height(x, PLAZA.z));
-  assert.ok(Math.abs(up[1] - PLAZA.y - PLAZA.rise) < 1e-9 && Math.abs(up[2] - PLAZA.y - 2 * PLAZA.rise) < 1e-9);
-  assert.ok(Math.abs(up[0] - PLAZA.y) < 0.12, `the road meets the stones: ${up[0]}`);
+test("the coloured steps go from the road to the flat stone court between C1 and C2", () => {
+  const f = STEPS[0];
+  const road = height(f.x - 0.1, f.z);
+  assert.ok(f.levels[0] - road > 0.1 && f.levels[0] - road < 0.3, `the first step stands on the road: ${road} ${f.levels[0]}`);
+  assert.ok(Math.abs(f.levels.at(-1)! - PLAZA.y) < 1e-9, `the last one is as high as the court: ${f.levels.at(-1)}`);
+  assert.deepEqual([172, 181, 190].map((x) => Math.round((height(x, PLAZA.z) - PLAZA.y) / PLAZA.rise)), [0, 1, 2]);
+  for (let x = PLAZA.x0 + 0.1; x < PLAZA.x1; x += 0.5) for (let z = PLAZA.z0 + 0.8; z < PLAZA.z1 - 0.8; z += 0.5) assert.ok(land(x, z) < height(x, z), `grass on the court at ${x}, ${z}`);
+  assert.ok(campus.clear({ x: f.x - 2, z: f.z }, { x: 201, z: f.z }), "straight on to the road at D1");
 });
 
 test("the shops are north of the road, next to it and not on it", () => {

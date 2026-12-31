@@ -105,8 +105,8 @@ export function world(g: BufferGeometry) {
 /** Strips laid over the hills, `wider` than the road itself. */
 function strips(wider: number, lift: number, color: (path: boolean) => string) {
   const pile = new Pile();
-  // the road in front of Kashibai Navale passes under its steps, not over them
-  const on = (x: number, z: number) => [x, (z > 78 && z < 95 ? land : height)(x, z) + lift, z];
+  // the road in front of Kashibai Navale and at the coloured steps passes under the steps, not over them
+  const on = (x: number, z: number) => [x, ((z > 78 && z < 95) || (x > 160 && x < 163 && Math.abs(z + 247) < 4) ? land : height)(x, z) + lift, z];
   for (const r of ROADS) {
     const tint = new Color(color(!!r.path));
     const half = r.w / 2 + wider;
