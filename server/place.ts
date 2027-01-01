@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
-import type { FromClient, FromServer, Person } from "../shared/protocol.ts";
 import { BODY, HEAR, type Plan, type Pose } from "../shared/plan.ts";
+import type { FromClient, FromServer, Person } from "../shared/protocol.ts";
 
 type Send = (m: FromServer) => void;
 type Guest = { me: Person; key: string; send: Send; /** metres they may still walk right now */ stride: number; at: number; /** recent things they said or waved */ noise: number[]; moved: boolean; /** moved, but only those in sight know */ far: boolean };

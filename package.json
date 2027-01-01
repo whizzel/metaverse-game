@@ -10,7 +10,7 @@
     "dev": "node --env-file-if-exists=.env --watch-path=server --watch-path=shared server/index.ts",
     "build": "tsc --noEmit && vite build",
     "start": "NODE_ENV=production node --env-file-if-exists=.env server/index.ts",
-    "test": "node --test shared/*.test.ts server/*.test.ts"
+    "test": "node --test \"{shared,server}/**/*.test.ts\""
   },
   "dependencies": {
     "@fontsource-variable/hanken-grotesk": "^6.0.1",

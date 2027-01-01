@@ -37,15 +37,22 @@ A walk with a phone on 31 December 2026 gave the photos for: the College of Arch
 
 Everything else about how things look is made up: other buildings, most floor counts and every tree. The main gate stands where the map has a public gate on Sinhgad Institute Road, but its design is made up too.
 
-To fix a road or a building, correct it on [OpenStreetMap](https://www.openstreetmap.org/way/700552485) and run `node scripts/build-campus.mjs`. Names of places are at the top of `shared/campus.ts`.
+To fix a road or a building, correct it on [OpenStreetMap](https://www.openstreetmap.org/way/700552485) and run `node scripts/build-campus.mjs`. Names of places are at the top of `shared/campus/map.ts`.
 
 ## How it works
 
 - **`shared/`** holds the two places, the campus and the café in the food court: what is solid, how high the ground is, and how to find a way around things. The browser and the server run the same files, so they never disagree about where a wall is.
 - **`server/place.ts`** is one place with people in it. Your browser moves you right away and tells the server 15 times a second. The server checks every step: how far you could have got in that time, and whether something was in the way. If a step is impossible it puts you back.
 - **You only get what you can see.** People within 90 metres are sent 15 times a second. Everyone else is a dot on the map, sent once a second. Chat goes to people within 4 metres and never reaches another browser.
-- **`src/game.ts`** is the connection and everything that moves. Others are drawn 130 ms late, gliding between updates, so they walk smoothly on an uneven network. If your connection drops, you come back to the same spot within a minute.
-- **`src/campus.tsx`**, **`src/plants.tsx`**, **`src/parking.tsx`**, **`src/north.tsx`** (Dental, temple, grounds), **`src/south.tsx`** (Kashibai Navale, its parking, the canteen), **`src/hostel.tsx`**, **`src/stage.tsx`** (Cultural Center), **`src/girls.tsx`** (open amphitheatre, girls hostels, S.V.C.P. canteen), **`src/cars.tsx`**, **`src/fronts.tsx`** (doors, Central Bank), **`src/shops.tsx`** (shopping complex, the corner of C1 and D1), **`src/racing.tsx`** (way to STES Racing, entrance of D2), **`src/plaza.tsx`** (the coloured steps and the court above them), **`src/arch.tsx`** (Architecture, the ways at Pharmacy, the stairs next to C3), **`src/tower.tsx`** (round tower, garden, STES Rocketry), **`src/around.tsx`** (multipurpose hall, Post Graduate Studies, gates, lion), **`src/redsteps.tsx`** (red steps at the shops), **`src/rails.tsx`** (pipes and steps used in several places), **`src/bend.tsx`** (sunset point, Snacks Centre, Ganpati temple, the road under the trees, the wall of SpringDale), **`src/avenue.tsx`** (the road in front of the C blocks) and **`src/furniture.tsx`** build everything you see in code. There are no model or picture files. **`src/sight.ts`** decides which place names you see: only those of places in view.
+- **`src/game/game.ts`** is the connection and everything that moves. Others are drawn 130 ms late, gliding between updates, so they walk smoothly on an uneven network. If your connection drops, you come back to the same spot within a minute.
+- **`src/campus/`** and **`src/places/`** build everything you see in code. There are no model or picture files. Each spot has its own file in `places/`:
+  - `avenue` the road in front of the C blocks, `parking` across from it, `plaza` the coloured steps and the court above them, `racing` the way to STES Racing and the entrance of D2
+  - `shops` the shopping complex and the corner of C1 and D1, `red-steps` next to them
+  - `tower` the round tower, garden and STES Rocketry, `cultural-center`, `architecture` with the ways at Pharmacy and the stairs next to C3
+  - `dental` with the temple and the grounds, `temple-road` from the sunset point past the Snacks Centre and the Ganpati temple to SpringDale
+  - `boys-hostel`, `girls-hostels` with the open amphitheatre and the S.V.C.P. canteen
+  - `management` Kashibai Navale, its parking and the canteen, `management-road` the multipurpose hall, Post Graduate Studies, gates and the lion
+- **`src/game/sight.ts`** decides which place names you see: only those of places in view.
 
 `npm test` checks the rules: every landmark and chair can be reached, honest walking is never refused, and teleporting, speeding and walking through walls are.
 
@@ -69,4 +76,4 @@ A campus holds 150 people and draws the nearest 30. Everything lives in the memo
 
 ## Credits
 
-Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under the Open Database License. `shared/campus.json` is made from it and is under the same licence. Heights: Copernicus DEM GLO-90 through [Open-Meteo](https://open-meteo.com/). These buildings were modelled by looking at [photos by DesiBoy101](https://commons.wikimedia.org/wiki/Category:Sinhgad_College_of_Engineering) on Wikimedia Commons (CC BY 4.0) and others; no photo is included. Built with React Three Fiber, `ws` and TypeScript. Fonts: Rozha One and Hanken Grotesk.
+Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under the Open Database License. `shared/campus/map.json` is made from it and is under the same licence. Heights: Copernicus DEM GLO-90 through [Open-Meteo](https://open-meteo.com/). These buildings were modelled by looking at [photos by DesiBoy101](https://commons.wikimedia.org/wiki/Category:Sinhgad_College_of_Engineering) on Wikimedia Commons (CC BY 4.0) and others; no photo is included. Built with React Three Fiber, `ws` and TypeScript. Fonts: Rozha One and Hanken Grotesk.

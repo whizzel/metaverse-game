@@ -3,9 +3,9 @@ import { stat } from "node:fs/promises";
 import { createServer, type RequestListener } from "node:http";
 import { extname, join, normalize } from "node:path";
 import { createGzip } from "node:zlib";
-import { WebSocketServer, type WebSocket } from "ws";
+import { type WebSocket, WebSocketServer } from "ws";
+import { type PlaceName, PLANS } from "../shared/plans.ts";
 import { read } from "../shared/protocol.ts";
-import { PLANS, type PlaceName } from "../shared/plans.ts";
 import { Place } from "./place.ts";
 
 const PORT = Number(process.env.PORT ?? 5200);

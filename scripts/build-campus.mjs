@@ -1,4 +1,4 @@
-// Turns OpenStreetMap and height data into shared/campus.json. Run it again when the map gets better:
+// Turns OpenStreetMap and height data into shared/campus/map.json. Run it again when the map gets better:
 //   node scripts/build-campus.mjs
 import { writeFile } from "node:fs/promises";
 
@@ -56,5 +56,5 @@ for (let i = 0; i < spots.length; i += 100) {
 }
 const low = Math.min(...h);
 const data = { credit: "Map data © OpenStreetMap contributors (ODbL). Heights: Copernicus DEM GLO-90 via Open-Meteo.", border, buildings, roads, fields, gates, ground: { x0, z0, step: HGRID, nx, nz, low, h: h.map((v) => Math.round(v - low)) } };
-await writeFile(new URL("../shared/campus.json", import.meta.url), JSON.stringify(data));
+await writeFile(new URL("../shared/campus/map.json", import.meta.url), JSON.stringify(data));
 console.log(`${buildings.length} buildings, ${roads.length} roads, ${fields.length} fields, ${gates.length} gates, ${nx}x${nz} heights from ${low} to ${Math.max(...h)} m`);

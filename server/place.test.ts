@@ -1,9 +1,9 @@
-import assert from "node:assert/strict";
 import { test } from "node:test";
-import { read, type FromServer } from "../shared/protocol.ts";
+import assert from "node:assert/strict";
+import { cafe as room, DOOR, SEATS } from "../shared/cafe.ts";
+import { campus } from "../shared/campus/index.ts";
 import type { Plan, Spot } from "../shared/plan.ts";
-import { campus } from "../shared/campus.ts";
-import { cafe as room, DOOR, SEATS } from "../shared/room.ts";
+import { type FromServer, read } from "../shared/protocol.ts";
 import { Place } from "./place.ts";
 
 const SPEED = room.run;
